@@ -91,14 +91,44 @@ function getAiClient(): GoogleGenAI {
       'GEMINI_API_KEY가 설정되어 있지 않습니다. Settings > Secrets 패널을 확인해 주세요.'
     );
   }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
+  return wrapWithFallback(
+    new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
       },
-    },
-  });
+    })
+  );
+}
+
+// When a model is overloaded (503) / rate-limited (429) / unavailable, try other models.
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.7-flash'];
+function isFallbackError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /\b(404|429|500|503|504)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|NOT_FOUND|overloaded|high demand|quota/i.test(msg);
+}
+function wrapWithFallback(ai: GoogleGenAI): GoogleGenAI {
+  const models = ai.models as any;
+  for (const method of ['generateContent', 'generateContentStream']) {
+    const original = models[method].bind(models);
+    models[method] = async (params: any) => {
+      const chain = [params.model, ...FALLBACK_MODELS.filter((m) => m !== params.model)];
+      let lastError: unknown;
+      for (const model of chain) {
+        try {
+          return await original({ ...params, model });
+        } catch (err) {
+          lastError = err;
+          if (!isFallbackError(err)) throw err;
+          console.warn(`[Gemini fallback] ${model} failed, trying next model`);
+        }
+      }
+      throw lastError;
+    };
+  }
+  return ai;
 }
 
 async function withRetry<T>(fn: () => Promise<T>, retries = 2): Promise<T> {
