@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --sp-ivory: #FAF6F0;
+    --sp-paper: #FFFDF9;
+    --sp-shelf: #F5ECE9;
+    --sp-plum: #2E1426;
+    --sp-plum-muted: #66485B;
+    --sp-border: #DFD0CA;
+    --sp-accent-tint: #EEF3F8;
+    --sp-accent: #1F4E79;
+    --sp-accent-hover: #183D5F;
+    --sp-accent-active: #122E48;
+    --sp-lime-marker: #D4F25E;
+    --sp-reaction-love: #A65332;
+    --sp-reaction-bad: #28666F;
+  }
+
+  html,
+  body {
+    background-color: #FAF6F0;
+    color: #2E1426;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+  }
+
+  .font-display {
+    font-family: 'Plus Jakarta Sans', 'Pretendard', sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.receipt-surface {
+  background-color: #FFFDF9;
+  border: 1.5px solid #2E1426;
+}
+
+.receipt-divider {
+  border-top: 1.5px dashed #C9B4BC;
+}
+
+.sispick-scroll-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sispick-scroll-hidden::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}

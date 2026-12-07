@@ -1,0 +1,8 @@
+{
+  "name": "SisPick - AI 뷰티 결정 도우미",
+  "description": "올리브영 매대 앞에서 90초 만에 내 피부와 MBTI에 딱 맞는 화장품을 골라주는 생성형 AI 뷰티 언니 서비스",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

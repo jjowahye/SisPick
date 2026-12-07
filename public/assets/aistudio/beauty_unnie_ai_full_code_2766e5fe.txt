@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SisPick v4.1 - 올리브영 90초 결정 도우미</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    * { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif; }
+    
+    /* Elegant Visible Custom Scrollbar */
+    .custom-scrollbar::-webkit-scrollbar {
+      height: 7px;
+      width: 7px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #F1F5F9;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #94A3B8;
+      border-radius: 9999px;
+      border: 1px solid #E2E8F0;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #64748B;
+    }
+    .custom-scrollbar {
+      scrollbar-width: thin;
+      scrollbar-color: #94A3B8 #F1F5F9;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    
+    @keyframes fadeIn {
+      0% { opacity: 0; transform: translateY(4px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fadeIn { animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes slideDown {
+      0% { opacity: 0; transform: translateY(-8px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .animate-slideDown { animation: slideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  </style>
+</head>
+<body class="bg-[#EAEAEA] text-[#1E293B] min-h-screen flex items-center justify-center p-2 sm:p-6 select-none antialiased">
+
+  <!-- 390 x 844 Mobile Viewport Frame -->
+  <div class="relative w-[390px] h-[844px] bg-[#FAF9F5] rounded-[48px] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.18)] border-[10px] border-[#1F2421] flex flex-col overflow-hidden ring-1 ring-black/5">
+    
+    <!-- Dynamic Island with Persona's Distinct Accent Color -->
+    <div class="absolute top-2 left-1/2 -translate-x-1/2 w-28 h-5 bg-black rounded-full z-50 flex items-center justify-between px-3">
+      <div class="w-2 h-2 rounded-full bg-[#333]"></div>
+      <div id="dynamic-island-indicator" class="w-2 h-2 rounded-full bg-[#1D5E48] transition-colors duration-300"></div>
+    </div>
+
+    <!-- Status Bar -->
+    <div class="pt-3 px-6 pb-2 flex justify-between items-center text-[11px] font-semibold text-[#64748B] z-40 bg-[#FAF9F5]/90 backdrop-blur-md">
+      <span id="system-time">15:25</span>
+      <div class="flex items-center space-x-1.5">
+        <span>5G</span>
+        <div class="w-4 h-2.5 border border-[#64748B] rounded-sm p-0.5">
+          <div class="h-full w-3/4 bg-[#64748B] rounded-2xs"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Header: SisPick Brand, Active Persona & Guide Buttons -->
+    <header class="px-4 py-2.5 bg-white border-b border-[#E2E8F0] flex items-center justify-between z-30 shrink-0">
+      <div class="flex items-center space-x-2">
+        <button onclick="setView('home')" class="font-bold text-base tracking-tight text-[#0F172A] flex items-center space-x-1 hover:opacity-80">
+          <span>SisPick</span>
+          <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">v4.1</span>
+        </button>
+        <div id="header-unnie-badge" class="text-[11px] px-2.5 py-0.5 rounded-full font-semibold text-white bg-[#1D5E48] shadow-2xs transition-colors duration-300">
+          미나 언니
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-1.5">
+        <div id="timer-badge" class="hidden flex items-center space-x-1 px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] font-mono text-[#0F172A]">
+          <svg class="w-3 h-3 text-[#64748B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span id="timer-text" class="font-bold">0s</span>
+        </div>
+        <button onclick="setView('situation_modal')" class="text-[11px] font-semibold px-2 py-1 rounded bg-[#F1F5F9] text-[#334155] border border-[#E2E8F0] flex items-center space-x-1 hover:bg-[#E2E8F0]">
+          <svg class="w-3 h-3 text-[#64748B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>가이드</span>
+        </button>
+        <div id="header-mbti-btn" class="text-[11px] font-bold px-2.5 py-1 rounded text-white bg-[#1D5E48] transition-colors duration-300">
+          <span id="header-mbti-text">INTJ</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Floating Match Toast Notification -->
+    <div id="toast-container" class="absolute top-16 left-3 right-3 z-50 pointer-events-none"></div>
+
+    <!-- Main Scrollable Body -->
+    <div id="main-content" class="flex-1 overflow-y-auto no-scrollbar flex flex-col bg-[#FAF9F5]">
+      <!-- Views will be dynamically injected here -->
+    </div>
+
+  </div>
+
+  <script>
+    // --- Data Definitions (SisPick v4.1 - 4 Distinct Persona Colors) ---
+    const UNNIES = {
+      mina: {
+        id: "mina",
+        name: "미나 언니",
+        role: "성분 팩트체커",
+        themeColor: "#1D5E48", // Forest Teal Green
+        accentColor: "#0F766E",
+        lightBg: "#F0FDF4",
+        lightBorder: "#BBF7D0",
+        mbtiGroup: "꼼꼼 분석가형 (INTJ, ISTJ, INTP, INFJ)",
+        focus: "화해 주의성분, 핵심 원료 함량 등 데이터 중심 직설화법. 피부 리스크 제로 추구.",
+        sampleLine: "이 셋 중 네 피부에 가장 안전한 건 A야. B는 네가 비추 표시했던 토너랑 비슷한 향료 성분이 들어가 있어.",
+        dialogue: "성분표부터 뜯어봤어. 네 피부가 예민한 편이라 주의 성분 하나만 섞여도 뒤집어질 수 있거든. 리스크 없는 쪽으로 좁혀줄게.",
+        wrapUp: "피부에 안 맞는 성분은 걸러뒀으니 안심하고 써도 돼. 며칠 써보고 반응 어땠는지 알려줘."
+      },
+      yuna: {
+        id: "yuna",
+        name: "유나 언니",
+        role: "청담동 뷰티 에디터",
+        themeColor: "#C25975", // Rose Quartz Pink
+        accentColor: "#E11D48",
+        lightBg: "#FFF1F2",
+        lightBorder: "#FECDD3",
+        mbtiGroup: "감성 트렌드세터형 (ENFP, ESFP, INFP, ENFJ)",
+        focus: "텍스처의 감각적 묘사, 예쁜 패키지, SNS 화제성 중심 제안. 다정하고 텐션 높은 응원.",
+        sampleLine: "A는 바르는 순간 물광 필터 낀 느낌이야. 네가 좋아하는 글로우 무드에 딱이야.",
+        dialogue: "손등에 테스터 먼저 올려봤어? 발랐을 때 감촉이랑 결광 표현이 제일 중요하잖아. 요즘 반응 제일 좋은 템으로 보자.",
+        wrapUp: "피부 결 표현 정말 예쁘게 나올 거야. 파우치에 넣어둘 테니 예쁘게 바르고 후기 남겨줘."
+      },
+      sora: {
+        id: "sora",
+        name: "소라 언니",
+        role: "데일리 딜 헌터",
+        themeColor: "#B45309", // Warm Amber Terracotta
+        accentColor: "#D97706",
+        lightBg: "#FFFBEB",
+        lightBorder: "#FDE68A",
+        mbtiGroup: "짠테크 가성비헌터형 (ESTJ, ISTP, ENTJ, ESTP)",
+        focus: "ml당 단가 계산, 1+1 증정 실질 가치 환산, 불필요한 과소비 차단. 시원시원한 팩트 체크.",
+        sampleLine: "ml당 가격으로 따지면 B가 40% 더 저렴해. 그리고 지금 쓰는 거 아직 남아있으면 오늘은 사지 마.",
+        dialogue: "기획세트라고 다 이득은 아니야. 용량당 단가랑 1+1 실질 가치부터 계산해줄 테니까 손해 보지 말고 골라.",
+        wrapUp: "용량 대비 가장 알뜰하게 잘 샀어. 파우치에 등록해둘 테니 다 쓸 때까지 낭비 없이 잘 쓰자."
+      },
+      hana: {
+        id: "hana",
+        name: "하나 언니",
+        role: "결정장애 해결사",
+        themeColor: "#5B548A", // Soft Lilac Purple
+        accentColor: "#7C3AED",
+        lightBg: "#F5F3FF",
+        lightBorder: "#DDD6FE",
+        mbtiGroup: "귀차니즘 미니멀형 (ISFJ, ISFP, ENTP, ESFJ)",
+        focus: "비교하느라 피곤한 유저를 위해 딱 하나만 골라주는 결정 대행. 편안하고 솔직한 반말 톤.",
+        sampleLine: "고민 끝. A로 가. 리뷰도 제일 좋고 네 피부 기록에도 가장 안전해.",
+        dialogue: "복잡하게 이것저것 따질 필요 없어. 네 피부 조건이랑 리뷰 종합했을 때 제일 안전한 거 하나만 딱 골라줄게.",
+        wrapUp: "고민하느라 힘 뺄 필요 없어. 이게 제일 무난하게 성공할 거니까 편하게 써."
+      }
+    };
+
+    const MBTI_MAP = {
+      'INTJ': { unnie: 'mina', title: '전략적 성분 분석가', matchReason: '철저한 성분표와 원료 데이터 중심의 리스크 제로 쇼핑을 선호해요.' },
+      'ISTJ': { unnie: 'mina', title: '원칙주의 팩트체커', matchReason: '과장 광고보다 검증된 성분과 사실 중심의 안전한 화장품을 원해요.' },
+      'INTP': { unnie: 'mina', title: '논리적 성분 탐구러', matchReason: '원료 배합의 원리와 과학적 근거를 꼼꼼하게 따져요.' },
+      'INFJ': { unnie: 'mina', title: '신중한 본질 뷰티러', matchReason: '유행보다 내 피부에 맞는 진정한 본질 성분을 추구해요.' },
+
+      'ENFP': { unnie: 'yuna', title: '스파크 유행 선도형', matchReason: '새로운 SNS 대란템과 한정 기획세트, 즉각적인 기분 전환을 사랑해요.' },
+      'ESFP': { unnie: 'yuna', title: '자유로운 뷰티 셀럽', matchReason: '생기 있는 발색과 예쁜 패키지, 바르는 순간의 결광을 즐겨요.' },
+      'INFP': { unnie: 'yuna', title: '감성 힐링 뷰티러', matchReason: '피부에 닿는 감각적인 텍스처와 은은한 무드를 중요하게 생각해요.' },
+      'ENFJ': { unnie: 'yuna', title: '선한 영향력 코덕', matchReason: '주변에 자신 있게 추천할 수 있는 감각적인 인기템을 찾아요.' },
+
+      'ESTJ': { unnie: 'sora', title: '단가 계산 효율왕', matchReason: 'ml당 단가와 1+1 기획세트의 실질 가치를 냉정하게 따져요.' },
+      'ISTP': { unnie: 'sora', title: '실용주의 가성비러', matchReason: '군더더기 없는 가격 대비 성능과 다이소 대체템을 선호해요.' },
+      'ENTJ': { unnie: 'sora', title: '합리적 소비 전략가', matchReason: '충동구매를 차단하고 가장 효율적인 구매처를 찾아내요.' },
+      'ESTP': { unnie: 'sora', title: '발빠른 득템 헌터', matchReason: '할인 특가와 실속 세트를 놓치지 않는 스마트 쇼퍼예요.' },
+
+      'ISFJ': { unnie: 'hana', title: '실패 없는 정착러', matchReason: '복잡한 비교 대신 리뷰 1위의 가장 안전한 찐템을 원해요.' },
+      'ISFP': { unnie: 'hana', title: '편안함 추구 미니멀', matchReason: '비교하느라 에너지 쓰기 싫고 실패 없는 1개만 딱 골라주길 바라요.' },
+      'ENTP': { unnie: 'hana', title: '군더더기 없는 해결사', matchReason: '핵심 이유 하나만 듣고 빠르게 결정하는 걸 좋아해요.' },
+      'ESFJ': { unnie: 'hana', title: '다정한 파우치 케어러', matchReason: '고민 없이 믿고 쓸 수 있는 안전한 데일리템을 선호해요.' }
+    };
+
+    const BALANCE_QUESTIONS = [
+      {
+        dim: "유분 / 건조",
+        q1: { text: "세안 직후 바로 당김", tag: "건조" },
+        q2: { text: "오후가 되면 번들거림", tag: "지성" }
+      },
+      {
+        dim: "수부지 (속건조)",
+        q1: { text: "겉은 번들거리는데 속은 당김", tag: "수부지" },
+        q2: { text: "겉과 속 피부가 한결같음", tag: "균형" }
+      },
+      {
+        dim: "민감도",
+        q1: { text: "새 화장품 바를 때 일단 긴장됨", tag: "민감성" },
+        q2: { text: "아무거나 발라도 트러블 없음", tag: "건강피부" }
+      },
+      {
+        dim: "트러블",
+        q1: { text: "뾰루지나 붉은 기가 자주 생김", tag: "트러블자주" },
+        q2: { text: "트러블은 거의 안 생김", tag: "깨끗한피부" }
+      },
+      {
+        dim: "색소 / 잡티",
+        q1: { text: "기미나 잡티 흔적이 신경 쓰임", tag: "잡티고민" },
+        q2: { text: "잡티는 별로 안 생김", tag: "맑은톤" }
+      },
+      {
+        dim: "탄력 / 주름",
+        q1: { text: "요즘 볼이나 턱 탄력이 아쉬움", tag: "탄력고민" },
+        q2: { text: "아직 피부가 탄탄함", tag: "탄력우수" }
+      }
+    ];
+
+    const PRODUCTS = {
+      '선크림': [
+        {
+          id: 'A',
+          name: '라운드랩 자작나무 수분 톤업 선크림',
+          brand: '라운드랩',
+          price: 24300,
+          spec: '50ml (1+1 기획세트)',
+          contrast: '촉촉한 수분 톤업, 자연스러운 백탁 제로',
+          hazard: false,
+          hazardNote: '주의 성분 없음. 수부지·건성 피부에 안전합니다.',
+          altTip: '온라인 공식몰 쿠폰 적용 시 22,000원 선까지 내려갑니다.'
+        },
+        {
+          id: 'B',
+          name: '달바 워터풀 핑크 톤업 선크림',
+          brand: '달바',
+          price: 34900,
+          spec: '50ml (1+1 기획세트)',
+          contrast: '화사한 핑크 톤업, 촉촉한 물광 광채',
+          hazard: true,
+          hazardNote: '파우치 비추 제품과 유사한 천연 에센셜 오일이 미량 함유되어 있습니다.',
+          altTip: '면세점 또는 온라인 핫딜 시 2만원 후반대에 구매 가능합니다.'
+        },
+        {
+          id: 'C',
+          name: '닥터지 브라이트닝 업 선 플러스',
+          brand: '닥터지',
+          price: 22900,
+          spec: '50ml (1+1 기획세트)',
+          contrast: '보송한 매트 마무리, 피지 조절 피니시',
+          hazard: false,
+          hazardNote: '무기자차 기반으로 모공 막힘 없이 유분을 잡아줍니다.',
+          altTip: '다이소 3,000원 무기자차 선크림과 성분 배합이 일부 유사합니다.'
+        }
+      ],
+      '쿠션': [
+        {
+          id: 'A',
+          name: '힌스 세컨 스킨 메쉬 매트 쿠션',
+          brand: '힌스',
+          price: 34000,
+          spec: '12g (단품)',
+          contrast: '실크처럼 가벼운 매트, 얇은 밀착감',
+          hazard: false,
+          hazardNote: '답답함 없이 피부 결을 정돈해주는 저자극 포뮬러입니다.',
+          altTip: '올리브영 단독 할인 기간 외에는 백화점 몰 카드 청구할인이 유리합니다.'
+        },
+        {
+          id: 'B',
+          name: '라네즈 네오 쿠션 매트',
+          brand: '라네즈',
+          price: 30000,
+          spec: '15g (본품+리필 기획)',
+          contrast: '초밀착 모공 블러링, 강력한 롱래스팅',
+          hazard: false,
+          hazardNote: '모공 블러링 파우더가 땀과 유분을 효과적으로 흡수합니다.',
+          altTip: '리필 포함 구성이라 힌스 대비 실질 단가가 60% 이상 저렴합니다.'
+        },
+        {
+          id: 'C',
+          name: '웨이크메이크 워터 글로우 코팅 쿠션',
+          brand: '웨이크메이크',
+          price: 28000,
+          spec: '15g (본품+리필 기획)',
+          contrast: '맑은 수분 코팅 광채, 속광 연출',
+          hazard: true,
+          hazardNote: '광채 오일 성분이 있어 T존 유분이 많은 날에는 지속력이 떨어질 수 있습니다.',
+          altTip: '다이소 5,000원 글로우 쿠션 대비 수분 지속력이 뛰어납니다.'
+        }
+      ],
+      '틴트': [
+        {
+          id: 'A',
+          name: '롬앤 쥬시 래스팅 틴트 (베어그레이프)',
+          brand: '롬앤',
+          price: 13000,
+          spec: '5.5g',
+          contrast: '탕후루 광택, 시간이 지날수록 선명한 착색',
+          hazard: false,
+          hazardNote: '입술 각질 부각 없이 매끄럽게 발립니다.',
+          altTip: '온라인 오픈마켓에서 8,900원대에 상시 할인 판매 중입니다.'
+        },
+        {
+          id: 'B',
+          name: '힌스 무드인핸서 블루어 틴트',
+          brand: '힌스',
+          price: 17000,
+          spec: '3.8g',
+          contrast: '건조하지 않은 벨벳 소프트 블러 피니시',
+          hazard: false,
+          hazardNote: '보송한 마무리감이지만 보습 성분이 들어 있어 당김이 적습니다.',
+          altTip: '롬앤보다 단가는 높지만 감성적인 패키지와 독보적 질감이 강점입니다.'
+        },
+        {
+          id: 'C',
+          name: '컬러그램 누디 블러 틴트',
+          brand: '컬러그램',
+          price: 10000,
+          spec: '5g',
+          contrast: '부담 없는 가격대의 가성비 블러 틴트',
+          hazard: true,
+          hazardNote: '각질 관리가 안 된 상태에서는 입술 주름 끼임이 발생할 수 있습니다.',
+          altTip: '올리브영 세일가 기준 7,900원으로 힌스 1개 가격에 2개 구매 가능합니다.'
+        }
+      ]
+    };
+
+    // --- State Management ---
+    let state = {
+      view: 'home', // 'home', 'decision', 'onboarding', 'pouch', 'situation_modal'
+      currentMbti: 'INTJ',
+      activeUnnieKey: 'mina',
+      timerRunning: false,
+      timerSeconds: 0,
+      timerInterval: null,
+      
+      // User Avatar Profile
+      userProfile: {
+        level: 3,
+        skinProfile: '수부지, 민감성, 가끔 뾰루지',
+        personalColor: '여름 쿨 (라이트/뮤트)',
+        makeupMood: '소프트 글로우',
+        badges: ['공병 장인', '성분 탐정'],
+        pouchItems: [
+          { id: 1, name: '토리든 저분자 히알루론산 세럼', status: '다 씀 (재구매 의사)', reaction: 'love', reason: '촉촉함', store: '올리브영' },
+          { id: 2, name: '아누아 어성초 77 진정 토너', status: '사용 중', reaction: 'love', reason: '트러블 진정', store: '올리브영' },
+          { id: 3, name: '시트러스 비타민 잡티 세럼', status: '방치 중', reaction: 'bad', reason: '자극 및 붉은 기', store: '올리브영' }
+        ]
+      },
+
+      // Decision State
+      category: '선크림',
+      step: 0,
+      candidates: [],
+      gutPickId: null,
+      q1: [],
+      q2: [],
+      showMoreQ2: false,
+      q3: null,
+      testerChosen: {},
+      thisOrThatPicks: [],
+      thisOrThatChoice: null,
+      hazardChoice: '성분 대조 확인 완료',
+      outcome: 'buy_this',
+      rating: 0,
+
+      // Onboarding Re-diagnosis Full Game State (Step 1 -> 2 -> 3 -> 4 -> 5 Result Comparison)
+      onboardingStep: 1,
+      tempLevel: 3,
+      balanceIdx: 0,
+      balanceAnswers: [],
+      tempColor: '여름 쿨 (라이트/뮤트)',
+      tempMood: '소프트 글로우',
+      diagnosisChanged: false,
+      newSkinSummary: ''
+    };
+
+    function setUnnie(key) {
+      state.activeUnnieKey = key;
+      const unnie = UNNIES[key];
+      document.getElementById('header-unnie-badge').innerText = unnie.name;
+      document.getElementById('header-unnie-badge').style.backgroundColor = unnie.themeColor;
+      document.getElementById('dynamic-island-indicator').style.backgroundColor = unnie.themeColor;
+      document.getElementById('header-mbti-btn').style.backgroundColor = unnie.themeColor;
+      render();
+    }
+
+    function setMbti(mbti) {
+      state.currentMbti = mbti;
+      document.getElementById('header-mbti-text').innerText = mbti;
+      const mapping = MBTI_MAP[mbti];
+      if (mapping) {
+        state.activeUnnieKey = mapping.unnie;
+        const unnie = UNNIES[mapping.unnie];
+        document.getElementById('header-unnie-badge').innerText = unnie.name;
+        document.getElementById('header-unnie-badge').style.backgroundColor = unnie.themeColor;
+        document.getElementById('dynamic-island-indicator').style.backgroundColor = unnie.themeColor;
+        document.getElementById('header-mbti-btn').style.backgroundColor = unnie.themeColor;
+
+        // Show Toast
+        showMatchToast(mbti, unnie.name, unnie.themeColor, mapping.matchReason);
+      }
+      render();
+    }
+
+    function scrollMbti(direction) {
+      const container = document.getElementById('mbti-scroll-container');
+      if (container) {
+        container.scrollBy({ left: direction * 150, behavior: 'smooth' });
+      }
+    }
+
+    function showMatchToast(code, name, color, reason) {
+      const toast = document.getElementById('toast-container');
+      toast.innerHTML = `
+        <div class="bg-white rounded-2xl p-3.5 shadow-lg border border-[#E2E8F0] animate-slideDown pointer-events-auto flex items-start space-x-2.5">
+          <div class="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 mt-0.5" style="background-color: ${color}">
+            ✓
+          </div>
+          <div>
+            <div class="text-xs font-bold text-[#0F172A] flex items-center space-x-1">
+              <span>${code} 선택 ➔</span>
+              <span style="color: ${color}">${name} 자동 배정!</span>
+            </div>
+            <div class="text-[11px] text-[#475569] mt-0.5">${reason}</div>
+          </div>
+        </div>
+      `;
+      setTimeout(() => {
+        if (toast) toast.innerHTML = '';
+      }, 3500);
+    }
+
+    function startTimer() {
+      state.timerRunning = true;
+      state.timerSeconds = 0;
+      document.getElementById('timer-badge').classList.remove('hidden');
+      if (state.timerInterval) clearInterval(state.timerInterval);
+      state.timerInterval = setInterval(() => {
+        state.timerSeconds++;
+        document.getElementById('timer-text').innerText = state.timerSeconds + 's';
+      }, 1000);
+    }
+
+    function stopTimer() {
+      state.timerRunning = false;
+      document.getElementById('timer-badge').classList.add('hidden');
+      if (state.timerInterval) clearInterval(state.timerInterval);
+    }
+
+    function setView(v) {
+      state.view = v;
+      if (v !== 'decision') stopTimer();
+      render();
+    }
+
+    function startDecision(cat = '선크림') {
+      state.category = cat;
+      state.candidates = [PRODUCTS[cat][0], PRODUCTS[cat][1]];
+      state.step = 0;
+      state.gutPickId = null;
+      state.q1 = [];
+      state.q2 = [];
+      state.showMoreQ2 = false;
+      state.q3 = null;
+      state.testerChosen = {};
+      state.thisOrThatPicks = [];
+      state.thisOrThatChoice = null;
+      state.hazardChoice = '성분 대조 확인 완료';
+      state.outcome = 'buy_this';
+      state.rating = 0;
+      startTimer();
+      setView('decision');
+    }
+
+    function justPickOne() {
+      state.gutPickId = state.candidates[0].id;
+      state.step = 6;
+      render();
+    }
+
+    // --- Onboarding Re-diagnosis Functions ---
+    function startRediagnosis() {
+      state.onboardingStep = 1;
+      state.tempLevel = state.userProfile.level;
+      state.balanceIdx = 0;
+      state.balanceAnswers = [];
+      state.tempColor = state.userProfile.personalColor;
+      state.tempMood = state.userProfile.makeupMood;
+      state.diagnosisChanged = false;
+      state.newSkinSummary = '';
+      setView('onboarding');
+    }
+
+    function handleBalanceAnswer(tag) {
+      state.balanceAnswers.push(tag);
+      if (state.balanceIdx + 1 < BALANCE_QUESTIONS.length) {
+        state.balanceIdx++;
+        render();
+      } else {
+        // Completed all 6 questions -> derive new skin profile summary
+        let base = state.balanceAnswers.includes('수부지') ? '수부지' : (state.balanceAnswers.includes('건조') ? '건성' : '지성');
+        let details = [];
+        if (state.balanceAnswers.includes('민감성')) details.push('민감성');
+        if (state.balanceAnswers.includes('트러블자주')) details.push('뾰루지 케어');
+        if (state.balanceAnswers.includes('잡티고민')) details.push('잡티 고민');
+        if (state.balanceAnswers.includes('탄력고민')) details.push('탄력 케어');
+        if (details.length === 0) details.push('피부 균형 우수');
+        state.newSkinSummary = `${base}, ${details.join(', ')}`;
+        state.onboardingStep = 3; // Move to Personal Color & Style
+        render();
+      }
+    }
+
+    function finishDiagnosis() {
+      const isLevelDiff = state.tempLevel !== state.userProfile.level;
+      const isSkinDiff = state.newSkinSummary !== state.userProfile.skinProfile;
+      const isColorDiff = state.tempColor !== state.userProfile.personalColor;
+      const isMoodDiff = state.tempMood !== state.userProfile.makeupMood;
+      state.diagnosisChanged = isLevelDiff || isSkinDiff || isColorDiff || isMoodDiff;
+      state.onboardingStep = 5; // Show comparison screen
+      render();
+    }
+
+    function applyAvatarDiagnosis() {
+      state.userProfile.level = state.tempLevel;
+      state.userProfile.skinProfile = state.newSkinSummary || state.userProfile.skinProfile;
+      state.userProfile.personalColor = state.tempColor;
+      state.userProfile.makeupMood = state.tempMood;
+      setView('home');
+    }
+
+    // --- Render Component ---
+    function render() {
+      const container = document.getElementById('main-content');
+      const unnie = UNNIES[state.activeUnnieKey];
+
+      if (state.view === 'home') {
+        container.innerHTML = `
+          <div class="p-4 space-y-3 animate-fadeIn">
+            
+            <!-- 1. MBTI-First Quick Selector Bar with Visible Scrollbar & Left/Right Arrows (No Redundant 16 Button) -->
+            <div class="bg-white rounded-2xl p-3.5 border border-[#E2E8F0] shadow-xs">
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center space-x-1.5">
+                  <span class="text-xs font-bold text-[#0F172A]">내 MBTI 선택</span>
+                  <span class="text-[10px] text-[#64748B]">마우스로 스크롤하여 탐색</span>
+                </div>
+                <div class="flex items-center space-x-1">
+                  <button onclick="scrollMbti(-1)" class="w-6 h-6 rounded-md bg-[#F1F5F9] hover:bg-[#E2E8F0] flex items-center justify-center text-[#475569] text-xs font-bold transition-colors" title="왼쪽 스크롤">
+                    &lt;
+                  </button>
+                  <button onclick="scrollMbti(1)" class="w-6 h-6 rounded-md bg-[#F1F5F9] hover:bg-[#E2E8F0] flex items-center justify-center text-[#475569] text-xs font-bold transition-colors" title="오른쪽 스크롤">
+                    &gt;
+                  </button>
+                </div>
+              </div>
+
+              <!-- Horizontal Scrollable Container with Visible Custom Scrollbar -->
+              <div id="mbti-scroll-container" class="flex space-x-1.5 overflow-x-auto custom-scrollbar pb-2 pt-0.5">
+                ${Object.keys(MBTI_MAP).map(code => {
+                  const isSelected = state.currentMbti === code;
+                  const mapping = MBTI_MAP[code];
+                  const uColor = UNNIES[mapping.unnie].themeColor;
+                  return `
+                    <button
+                      onclick="setMbti('${code}')"
+                      class="text-xs px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all border shrink-0 ${
+                        isSelected 
+                          ? 'text-white shadow-xs scale-105' 
+                          : 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0] hover:bg-[#F1F5F9]'
+                      }"
+                      style="${isSelected ? `background-color: ${uColor}; border-color: ${uColor};` : ''}"
+                    >
+                      ${code}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- 2. Compact Situation Guide Entry Button (Replaces big block to save space!) -->
+            <button
+              onclick="setView('situation_modal')"
+              class="w-full p-3.5 rounded-2xl bg-gradient-to-r from-white to-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F172A] shadow-xs flex items-center justify-between group transition-all text-left"
+            >
+              <div class="flex items-center space-x-2.5">
+                <div class="w-8 h-8 rounded-xl bg-[#F1F5F9] flex items-center justify-center text-[#0F172A] group-hover:scale-105 transition-transform shrink-0">
+                  <svg class="w-4 h-4 text-[#0F172A]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                </div>
+                <div>
+                  <div class="text-xs font-bold text-[#0F172A] flex items-center space-x-1.5">
+                    <span>지금 어떤 상황이신가요?</span>
+                    <span class="text-[9px] px-1.5 py-0.2 rounded bg-[#FEF3C7] text-[#92400E] font-semibold">
+                      상황별 기능 찾기
+                    </span>
+                  </div>
+                  <div class="text-[11px] text-[#64748B] mt-0.5">화장품을 잘 몰라도 내 상황만 누르면 바로 안내해 드려요</div>
+                </div>
+              </div>
+              <svg class="w-4 h-4 text-[#94A3B8] group-hover:text-[#0F172A] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+
+            <!-- 3. Persona Dialogue & Identity Card with Persona Color -->
+            <div class="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-xs">
+              <div class="flex items-start justify-between">
+                <div class="flex items-center space-x-2.5">
+                  <div 
+                    class="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold shadow-xs transition-colors duration-300" 
+                    style="background-color: ${unnie.themeColor}"
+                  >
+                    ${unnie.name[0]}
+                  </div>
+                  <div>
+                    <div class="flex items-center space-x-1.5">
+                      <span class="text-sm font-bold text-[#0F172A]">${unnie.name}</span>
+                      <span 
+                        class="text-[11px] px-2 py-0.5 rounded-full font-semibold text-white transition-colors duration-300"
+                        style="background-color: ${unnie.themeColor}"
+                      >
+                        ${unnie.role}
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-[#64748B] mt-0.5">${unnie.focus}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div 
+                class="mt-3 p-3 rounded-xl border text-xs text-[#1E293B] leading-relaxed transition-colors duration-300"
+                style="background-color: ${unnie.lightBg}; border-color: ${unnie.lightBorder};"
+              >
+                "${unnie.dialogue}"
+              </div>
+
+              <!-- 4 Unnies Direct Switch Pills -->
+              <div class="mt-3 pt-3 border-t border-[#F1F5F9] flex items-center justify-between">
+                <span class="text-[10px] font-semibold text-[#64748B]">담당 언니 직접 전환:</span>
+                <div class="flex space-x-1">
+                  ${Object.keys(UNNIES).map(k => `
+                    <button 
+                      onclick="setUnnie('${k}')" 
+                      class="text-[10px] px-2 py-1 rounded-md font-bold transition-all ${
+                        state.activeUnnieKey === k ? 'text-white shadow-2xs' : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
+                      }"
+                      style="${state.activeUnnieKey === k ? `background-color: ${UNNIES[k].themeColor};` : ''}"
+                    >
+                      ${UNNIES[k].name.replace(' 언니', '')}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. In-Store Decision Helper Main Card -->
+            <div class="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-xs">
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center space-x-1.5">
+                  <span class="text-xs font-bold text-[#0F172A]">매장 실전 결정 도우미</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E]">
+                    90초 목표
+                  </span>
+                </div>
+                <span class="text-[10px] text-[#64748B]">이럴 때: 매대 앞 2개 비교</span>
+              </div>
+              <p class="text-xs text-[#475569] mb-3 leading-normal">
+                올리브영 매대 앞에서 쥐고 있는 2~5개 제품을 고르면 90초 이내에 명쾌한 답을 내려줍니다.
+              </p>
+
+              <!-- 3 Categories Selection -->
+              <div class="grid grid-cols-3 gap-2 mb-3">
+                ${['선크림', '쿠션', '틴트'].map(cat => `
+                  <button onclick="startDecision('${cat}')" class="py-2.5 px-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white hover:border-[#CBD5E1] text-center transition-all group">
+                    <div class="text-xs font-bold text-[#1E293B] group-hover:text-[#0F172A]">${cat}</div>
+                    <div class="text-[10px] text-[#64748B] mt-0.5">3개 후보 비교</div>
+                  </button>
+                `).join('')}
+              </div>
+
+              <button 
+                onclick="startDecision('선크림')" 
+                class="w-full py-3.5 rounded-xl text-white font-bold text-xs flex items-center justify-center space-x-2 shadow-xs hover:opacity-95 transition-opacity" 
+                style="background-color: ${unnie.themeColor}"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span>손에 든 제품 비교 시작하기</span>
+              </button>
+            </div>
+
+            <!-- 5. Avatar Card -->
+            <div class="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-xs">
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center space-x-2">
+                  <div 
+                    class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs" 
+                    style="background-color: ${unnie.themeColor}"
+                  >
+                    ${state.currentMbti.slice(0, 2)}
+                  </div>
+                  <div>
+                    <div class="text-xs font-bold text-[#0F172A] flex items-center space-x-1.5">
+                      <span>내 뷰티 아바타</span>
+                      <span class="text-[10px] font-normal text-[#64748B]">레벨 ${state.userProfile.level}</span>
+                    </div>
+                    <div class="text-[10px] text-[#64748B]">${state.userProfile.skinProfile}</div>
+                  </div>
+                </div>
+                <button 
+                  onclick="startRediagnosis()" 
+                  class="text-[11px] font-bold hover:underline flex items-center space-x-1" 
+                  style="color: ${unnie.themeColor}"
+                >
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+                  <span>진단 다시하기</span>
+                </button>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                <span class="text-[10px] px-2 py-0.5 rounded bg-[#F1F5F9] text-[#334155] border border-[#E2E8F0] font-medium">
+                  ${state.userProfile.personalColor}
+                </span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-[#F1F5F9] text-[#334155] border border-[#E2E8F0] font-medium">
+                  ${state.userProfile.makeupMood}
+                </span>
+                ${state.userProfile.badges.map(b => `
+                  <span class="text-[10px] px-2 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] font-medium">
+                    ${b}
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+
+          </div>
+        `;
+      } 
+      
+      else if (state.view === 'decision') {
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col p-4 animate-fadeIn">
+            
+            <!-- Step Header in Decision Flow with Back & Home Navigation -->
+            <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-[#E2E8F0]">
+              <div class="flex items-center space-x-1.5">
+                ${state.step > 0 ? `
+                  <button onclick="state.step--; render();" class="text-[11px] font-semibold px-2 py-1 rounded-md bg-white border border-[#CBD5E1] text-[#334155] hover:bg-[#F8FAFC] flex items-center space-x-0.5 shadow-2xs transition-colors" title="이전 단계로">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+                    <span>이전</span>
+                  </button>
+                ` : ''}
+                <button onclick="stopTimer(); setView('home');" class="text-[11px] font-semibold px-2 py-1 rounded-md bg-white border border-[#CBD5E1] text-[#64748B] hover:bg-[#F8FAFC] flex items-center space-x-1 shadow-2xs transition-colors" title="초기 화면으로">
+                  <span>홈으로</span>
+                </button>
+                <span class="text-[11px] font-bold text-[#0F172A] pl-1">${state.category}</span>
+              </div>
+
+              <div class="flex items-center space-x-1.5">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#475569] border border-[#E2E8F0]">
+                  단계 ${Math.min(state.step + 1, 9)}/9
+                </span>
+                <button onclick="justPickOne()" class="text-[11px] px-2.5 py-1 rounded-md bg-[#FEF2F2] text-[#B91C1C] border border-[#FCA5A5] font-bold hover:bg-[#FEE2E2]">
+                  그냥 골라줘
+                </button>
+              </div>
+            </div>
+
+            <!-- Chat & Step Progression Feed -->
+            <div class="flex-1 overflow-y-auto space-y-3.5 pr-0.5">
+
+              <!-- Step 0: Capture & Confirm -->
+              <div class="space-y-2">
+                <div class="flex items-start space-x-2">
+                  <div class="w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold shrink-0 mt-0.5" style="background-color: ${unnie.themeColor}">
+                    ${unnie.name[0]}
+                  </div>
+                  <div class="bg-white rounded-2xl rounded-tl-sm p-3 border border-[#E2E8F0] shadow-2xs max-w-[85%] text-xs text-[#1E293B] leading-relaxed">
+                    손에 들고 있는 제품 ${state.candidates.length}개가 맞는지 확인해줘.
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pl-8">
+                  ${state.candidates.map(p => `
+                    <div class="bg-white rounded-xl p-2.5 border border-[#CBD5E1] shadow-2xs text-left">
+                      <div class="text-[10px] font-bold text-[#64748B]">${p.brand}</div>
+                      <div class="text-xs font-bold text-[#0F172A] line-clamp-1 mt-0.5">${p.name}</div>
+                      <div class="text-[11px] font-bold text-[#0F172A] mt-1">${p.price.toLocaleString()}원</div>
+                      <div class="text-[10px] text-[#64748B] mt-0.5">${p.spec}</div>
+                    </div>
+                  `).join('')}
+                </div>
+
+                ${state.step === 0 ? `
+                  <div class="pl-8 pt-2 space-y-2">
+                    <button onclick="state.step = 1; render();" class="w-full py-2.5 rounded-xl text-white font-bold text-xs shadow-xs" style="background-color: ${unnie.themeColor}">
+                      이 제품들로 결정하기
+                    </button>
+                    <button onclick="state.candidates = PRODUCTS['${state.category}'].slice(0, 3); render();" class="w-full py-2 rounded-xl bg-white border border-[#CBD5E1] text-[#475569] text-xs font-semibold hover:bg-[#F8FAFC]">
+                      3개 후보 모두 비교하기
+                    </button>
+                    <div class="flex justify-end pt-1">
+                      <button onclick="stopTimer(); setView('home');" class="text-[11px] text-[#64748B] hover:text-[#0F172A] font-semibold">
+                        홈으로 돌아가기
+                      </button>
+                    </div>
+                  </div>
+                ` : `
+                  <div class="flex justify-end pr-1 pt-1">
+                    <div class="bg-[#E2E8F0] text-[#0F172A] text-xs px-3 py-1.5 rounded-2xl rounded-tr-sm font-semibold max-w-[85%] text-right">
+                      후보 확인: ${state.candidates.map(p => p.name).join(' · ')}
+                    </div>
+                  </div>
+                `}
+              </div>
+
+              <!-- Step 1: Gut Pick -->
+              ${state.step >= 1 ? `
+                <div class="space-y-2 pt-2 border-t border-[#F1F5F9]">
+                  <div class="flex items-start space-x-2">
+                    <div class="w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold shrink-0 mt-0.5" style="background-color: ${unnie.themeColor}">
+                      ${unnie.name[0]}
+                    </div>
+                    <div class="bg-white rounded-2xl rounded-tl-sm p-3 border border-[#E2E8F0] shadow-2xs max-w-[85%] text-xs text-[#1E293B] leading-relaxed">
+                      생각하지 말고, 지금 제일 손이 먼저 가는 거 하나만 가볍게 찍어봐.
+                    </div>
+                  </div>
+
+                  ${state.step === 1 ? `
+                    <div class="pl-8 space-y-2 pt-1">
+                      <div class="grid grid-cols-2 gap-2">
+                        ${state.candidates.map(p => `
+                          <button onclick="state.gutPickId = '${p.id}'; state.step = 2; render();" class="p-3 rounded-xl border text-left transition-all ${state.gutPickId === p.id ? 'bg-[#0F172A] text-white border-[#0F172A]' : 'bg-white border-[#CBD5E1] hover:border-[#64748B]'}">
+                            <div class="text-[10px] ${state.gutPickId === p.id ? 'text-[#94A3B8]' : 'text-[#64748B]'}">${p.brand}</div>
+                            <div class="text-xs font-bold mt-0.5 line-clamp-1">${p.name}</div>
+                          </button>
+                        `).join('')}
+                      </div>
+
+                      <div class="flex justify-between items-center pt-1 text-[11px] text-[#64748B]">
+                        <button onclick="state.step--; render();" class="hover:text-[#0F172A] font-semibold flex items-center space-x-0.5">
+                          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+                          <span>이전 단계</span>
+                        </button>
+                        <button onclick="stopTimer(); setView('home');" class="hover:text-[#0F172A] font-semibold">
+                          홈으로
+                        </button>
+                      </div>
+                    </div>
+                  ` : `
+                    <div class="flex justify-end pr-1">
+                      <div class="bg-[#E2E8F0] text-[#0F172A] text-xs px-3 py-1.5 rounded-2xl rounded-tr-sm font-semibold">
+                        1차 직감 픽: ${state.candidates.find(p => p.id === state.gutPickId)?.name || '선택 완료'}
+                      </div>
+                    </div>
+                  `}
+                </div>
+              ` : ''}
+
+              <!-- Step 2: Hidden Desires (Q1, Q2, Q3) -->
+              ${state.step >= 2 ? `
+                <div class="space-y-2.5 pt-2 border-t border-[#F1F5F9]">
+                  <div class="flex items-start space-x-2">
+                    <div class="w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold shrink-0 mt-0.5" style="background-color: ${unnie.themeColor}">
+                      ${unnie.name[0]}
+                    </div>
+                    <div class="bg-white rounded-2xl rounded-tl-sm p-3 border border-[#E2E8F0] shadow-2xs max-w-[85%] text-xs text-[#1E293B] leading-relaxed">
+                      오늘 사러 온 이유와 마음에 걸리는 점을 골라줘.
+                    </div>
+                  </div>
+
+                  ${state.step === 2 ? `
+                    <div class="pl-8 space-y-3">
+                      <div>
+                        <div class="text-[11px] font-bold text-[#475569] mb-1.5">Q1. 오늘 왜 사러 왔어? (최대 2개)</div>
+                        <div class="flex flex-wrap gap-1.5">
+                          ${['다 써서 채우러', '새로운 거 도전', '나한테 주는 선물', '피부 고민 해결', '세일이나 1+1이라서', 'SNS 추천 보고'].map(opt => {
+                            const active = state.q1.includes(opt);
+                            return `
+                              <button onclick="toggleQ1('${opt}')" class="text-[11px] px-2.5 py-1.5 rounded-lg border font-semibold transition-colors ${active ? 'bg-[#0F172A] text-white border-[#0F172A]' : 'bg-white text-[#334155] border-[#CBD5E1] hover:bg-[#F8FAFC]'}">
+                                ${opt}
+                              </button>
+                            `;
+                          }).join('')}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div class="text-[11px] font-bold text-[#475569] mb-1.5">Q2. 뭐가 제일 걸려? (최대 3개)</div>
+                        <div class="flex flex-wrap gap-1.5">
+                          ${['트러블/피부 뒤집힘', '건조함/속당김', '다크닝/지속력', '가격/가성비'].map(opt => {
+                            const active = state.q2.includes(opt);
+                            return `
+                              <button onclick="toggleQ2('${opt}')" class="text-[11px] px-2.5 py-1.5 rounded-lg border font-semibold transition-colors ${active ? 'bg-[#0F172A] text-white border-[#0F172A]' : 'bg-white text-[#334155] border-[#CBD5E1] hover:bg-[#F8FAFC]'}">
+                                ${opt}
+                              </button>
+                            `;
+                          }).join('')}
+                        </div>
+                      </div>
+
+                      <div class="pt-1">
+                        <button onclick="state.step = 3; render();" class="w-full py-2.5 rounded-xl text-white font-bold text-xs shadow-xs" style="background-color: ${unnie.themeColor}">
+                          답변 완료 (다음 단계로)
+                        </button>
+                      </div>
+
+                      <div class="flex justify-between items-center pt-1 text-[11px] text-[#64748B]">
+                        <button onclick="state.step--; render();" class="hover:text-[#0F172A] font-semibold flex items-center space-x-0.5">
+                          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+                          <span>이전 단계</span>
+                        </button>
+                        <button onclick="stopTimer(); setView('home');" class="hover:text-[#0F172A] font-semibold">
+                          홈으로
+                        </button>
+                      </div>
+                    </div>
+                  ` : `
+                    <div class="flex justify-end pr-1">
+                      <div class="bg-[#E2E8F0] text-[#0F172A] text-xs px-3 py-1.5 rounded-2xl rounded-tr-sm font-semibold max-w-[85%] text-right leading-relaxed">
+                        이유: ${state.q1.join(', ')} / 고민: ${state.q2.join(', ')}
+                      </div>
+                    </div>
+                  `}
+                </div>
+              ` : ''}
+
+              <!-- Step 3: Pouch Memory & Contrast Point -->
+              ${state.step >= 3 ? `
+                <div class="space-y-2 pt-2 border-t border-[#F1F5F9]">
+                  <div class="flex items-start space-x-2">
+                    <div class="w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold shrink-0 mt-0.5" style="background-color: ${unnie.themeColor}">
+                      ${unnie.name[0]}
+                    </div>
+                    <div class="bg-white rounded-2xl rounded-tl-sm p-3.5 border border-[#E2E8F0] shadow-xs max-w-[90%] text-xs text-[#1E293B] space-y-2">
+                      <div class="font-bold text-[#0F172A] flex items-center space-x-1">
+                        <span>파우치 기록 대조 결과</span>
+                      </div>
+                      <p class="text-[#334155] leading-relaxed">
+                        ${unnie.sampleLine}
+                      </p>
+                      
+                      <div class="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1 mt-1">
+                        <div class="font-bold text-[#0F172A]">${state.candidates[0].name}</div>
+                        <div class="text-[11px] text-[#475569]">${state.candidates[0].contrast}</div>
+                        <div class="text-[10px] ${state.candidates[0].hazard ? 'text-[#B91C1C]' : 'text-[#15803D]'} font-semibold">
+                          ${state.candidates[0].hazardNote}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  ${state.step === 3 ? `
+                    <div class="pl-8 space-y-2 pt-1">
+                      ${state.candidates[0].hazard ? `
+                        <div class="flex space-x-2">
+                          <button onclick="state.hazardChoice = '주의 성분 감지 확인 (후보 제외 권장 수용)'; nextAfterStep3();" class="flex-1 py-2 rounded-xl bg-[#FEF2F2] text-[#B91C1C] border border-[#FCA5A5] text-xs font-semibold">
+                            후보에서 빼기
+                          </button>
+                          <button onclick="state.hazardChoice = '주의 성분 감지 확인 (그래도 계속 비교)'; nextAfterStep3();" class="flex-1 py-2 rounded-xl bg-[#F1F5F9] text-[#334155] text-xs font-semibold">
+                            그래도 비교하기
+                          </button>
+                        </div>
+                      ` : `
+                        <button onclick="state.hazardChoice = '성분 안전 대조 확인 완료'; nextAfterStep3();" class="w-full py-2.5 rounded-xl text-white font-bold text-xs shadow-xs" style="background-color: ${unnie.themeColor}">
+                          ${state.activeUnnieKey === 'hana' ? '비교 없이 바로 결론 보기' : '테스터 느낌 확인하기'}
+                        </button>
+                      `}
+
+                      <div class="flex justify-between items-center pt-1 text-[11px] text-[#64748B]">
+                        <button onclick="state.step--; render();" class="hover:text-[#0F172A] font-semibold flex items-center space-x-0.5">
+                          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+                          <span>이전 단계</span>
+                        </button>
+                        <button onclick="stopTimer(); setView('home');" class="hover:text-[#0F172A] font-semibold">
+                          홈으로
+                        </button>
+                      </div>
+                    </div>
+                  ` : `
+                    <div class="flex justify-end pr-1">
+                      <div class="bg-[#E2E8F0] text-[#0F172A] text-xs px-3 py-1.5 rounded-2xl rounded-tr-sm font-semibold">
+                        ${state.hazardChoice || '성분 대조 확인 완료'}
+                      </div>
+                    </div>
+                  `}
+                </div>
+              ` : ''}
+
+              <!-- Step 4: Tester Check (Skipped for Hana) -->
+              ${state.step >= 4 && state.activeUnnieKey !== 'hana' ? `
+                <div class="space-y-2 pt-2 border-t border-[#F1F5F9]">
+                  <div class="flex items-start space-x-2">
+                    <div class="w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold shrink-0 mt-0.5" style="background-color: ${unnie.themeColor}">
+                      ${unnie.name[0]}
+                    </div>
+                    <div class="bg-white rounded-2xl rounded-tl-sm p-3 border border-[#E2E8F0] shadow-2xs max-w-[85%] text-xs text-[#1E293B] leading-relaxed">
+                      매장에 테스터가 있다면 손등에 한번 발라봐. 실제 질감이 어때?
+                    </div>
+                  </div>
+
+                  ${state.step === 4 ? `
+                    <div class="pl-8 space-y-2.5">
+                      <div class="flex flex-wrap gap-1.5">
+                        ${(state.category === '선크림' ? ['촉촉함', '가벼움', '끈적임', '백탁 있음'] :
+                           state.category === '쿠션' ? ['톤 맞음', '너무 밝음', '너무 어두움', '촉촉한 광채', '보송한 매트'] :
+                           ['발색 좋음', '생각보다 진함', '생각보다 연함', '내 톤에 찰떡']
+                        ).map(t => `
+                          <button onclick="state.testerChosen['${t}'] = !state.testerChosen['${t}']; render();" class="text-[11px] px-2.5 py-1.5 rounded-lg border font-semibold ${state.testerChosen[t] ? 'bg-[#0F172A] text-white border-[#0F172A]' : 'bg-white text-[#334155] border-[#CBD5E1]'}">
+                            ${t}
+                          </button>
+                        `).join('')}
+                      </div>
+
+                      <div class="flex space-x-2 pt-1">
+                        <button onclick="state.step = 5; render();" class="flex-1 py-2.5 rounded-xl text-white font-bold text-xs shadow-xs" style="background-color: ${unnie.themeColor}">
+                          테스터 입력 완료
+                        </button>
+                        <button onclick="state.testerChosen = {}; state.step = 5; render();" class="py-2.5 px-3 rounded-xl bg-white border border-[#CBD5E1] text-[#64748B] text-xs font-semibold">
+                          건너뛰기
+                        </button>
+                      </div>
+
+                      <div class="flex justify-between items-center pt-1 text-[11px] text-[#64748B]">
+                        <button onclick="state.step--; render();" class="hover:text-[#0F172A] font-semibold flex items-center space-x-0.5">
+                          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+                          <span>이전 단계</span>
+                        </button>
+                        <button onclick="stopTimer(); setView('home');" class="hover:text-[#0F172A] font-semibold">
+                          홈으로
+                        </button>
+                      </div>
+                    </div>
+                  ` : `
+                    <div class="flex justify-end pr-1">
+                      <div class="bg-[#E2E8F0] text-[#0F172A] text-xs px-3 py-1.5 rounded-2xl rounded-tr-sm font-semibold">
+                        ${Object.keys(state.testerChosen).filter(t => state.testerChosen[t]).length > 0 
+                          ? '테스터 느낌: ' + Object.keys(state.testerChosen).filter(t => state.testerChosen[t]).join(', ')
+                          : '테스터 느낌: 건너뜀'}
+                      </div>
+                    </div>
+                  `}
+                </div>
+              ` : ''}
+
+              <!-- Step 5: This-or-that Rounds -->
+              ${state.step >= 5 ? `
+                <div class="space-y-2 pt-2 border-t border-[#F1F5F9]">
+                  <div class="flex items-start space-x-2">
+                    <div class="w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold shrink-0 mt-0.5" style="background-color: ${unnie.themeColor}">
+                      ${unnie.name[0]}
+                    </div>
+                    <div class="bg-white rounded-2xl rounded-tl-sm p-3 border border-[#E2E8F0] shadow-2xs max-w-[85%] text-xs text-[#1E293B] leading-relaxed">
+                      ${state.activeUnnieKey === 'sora' 
+                        ? '가성비와 용량 기준으로 비교해볼게. 둘 중 마음이 더 기우는 쪽은?'
+                        : state.activeUnnieKey === 'yuna'
+                        ? '텍스처랑 무드로 비교해볼게. 손이 더 끌리는 쪽은?'
+                        : '피부 안전성과 마무리감 기준이야. 둘 중 마음이 가는 쪽은?'}
+                    </div>
+                  </div>
+
+                  ${state.step === 5 ? `
+                    <div class="pl-8 space-y-2">
+                      <div class="grid grid-cols-2 gap-2">
+                        <button onclick="state.thisOrThatChoice = 'A'; state.thisOrThatPicks.push('A'); state.step = 6; render();" class="p-3 rounded-xl bg-white border border-[#CBD5E1] hover:border-[#0F172A] text-left transition-all">
+                          <span class="text-[10px] font-bold text-[#64748B]">A 선택지</span>
+                          <div class="text-xs font-bold text-[#0F172A] mt-0.5 line-clamp-1">${state.candidates[0].name}</div>
+                          <div class="text-[10px] text-[#475569] mt-1">${state.candidates[0].contrast}</div>
+                        </button>
+
+                        <button onclick="state.thisOrThatChoice = 'B'; state.thisOrThatPicks.push('B'); state.step = 6; render();" class="p-3 rounded-xl bg-white border border-[#CBD5E1] hover:border-[#0F172A] text-left transition-all">
+                          <span class="text-[10px] font-bold text-[#64748B]">B 선택지</span>
+                          <div class="text-xs font-bold text-[#0F172A] mt-0.5 line-clamp-1">${state.candidates[1].name}</div>
+                          <div class="text-[10px] text-[#475569] mt-1">${state.candidates[1].contrast}</div>
+                        </button>
+                      </div>
+
+                      <button onclick="state.thisOrThatChoice = 'unnie'; state.thisOrThatPicks.push('A'); state.step = 6; render();" class="w-full py-2 rounded-xl bg-white border border-[#CBD5E1] text-xs font-semibold text-[#64748B] hover:bg-[#F8FAFC]">
+                        잘 모르겠어 (언니가 먼저 골라줘)
+                      </button>
+
+                      <div class="flex justify-between items-center pt-1 text-[11px] text-[#64748B]">
+                        <button onclick="state.step--; render();" class="hover:text-[#0F172A] font-semibold flex items-center space-x-0.5">
+                          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+                          <span>이전 단계</span>
+                        </button>
+                        <button onclick="stopTimer(); setView('home');" class="hover:text-[#0F172A] font-semibold">
+                          홈으로
+                        </button>
+                      </div>
+                    </div>
+                  ` : `
+                    <div class="flex justify-end pr-1">
+                      <div class="bg-[#E2E8F0] text-[#0F172A] text-xs px-3 py-1.5 rounded-2xl rounded-tr-sm font-semibold">
+                        ${state.thisOrThatChoice === 'A' ? '라운드 선택: ' + state.candidates[0].name :
+                          state.thisOrThatChoice === 'B' ? '라운드 선택: ' + state.candidates[1].name :
+                          '라운드 선택: 언니가 먼저 골라줘'}
+                      </div>
+                    </div>
+                  `}
+                </div>
+              ` : ''}
+
+              <!-- Step 6 & 7: Result, Gut Pick Reveal & Price Note -->
+              ${state.step >= 6 ? `
+                <div class="space-y-3 pt-2 border-t border-[#F1F5F9]">
+                  <div class="flex items-start space-x-2">
+                    <div class="w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold shrink-0 mt-0.5" style="background-color: ${unnie.themeColor}">
+                      ${unnie.name[0]}
+                    </div>
+                    <div class="bg-white rounded-2xl rounded-tl-sm p-3.5 border border-[#E2E8F0] shadow-xs max-w-[90%] text-xs text-[#1E293B] space-y-2">
+                      <div class="font-bold text-[#0F172A] text-sm">최종 추천: ${state.candidates[0].name}</div>
+                      <p class="text-[#334155] leading-relaxed">
+                        너는 오늘 속건조 케어를 원했고, 주의 성분을 피하고 싶어 했잖아. 
+                        ${state.gutPickId === state.candidates[0].id 
+                          ? '처음에 네 손이 먼저 갔던 바로 그 제품이야. 이미 마음이 알고 있었어.' 
+                          : '처음에 직감으로 본 건 달랐지만, 조건을 꼼꼼히 따져보니 이게 네 피부에 가장 안전해.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  ${(state.q2.includes('가격/가성비') || state.activeUnnieKey === 'sora') ? `
+                    <div class="pl-8">
+                      <div class="p-3 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-xs text-[#92400E] leading-relaxed">
+                        <span class="font-bold">가격 정보 안내: </span>
+                        ${state.candidates[0].altTip}
+                      </div>
+                    </div>
+                  ` : ''}
+
+                  ${state.step < 8 ? `
+                    <div class="pl-8 space-y-2 pt-1">
+                      <div class="text-[11px] font-bold text-[#475569]">최종 결정</div>
+                      <div class="grid grid-cols-2 gap-2">
+                        <button onclick="state.outcome = 'buy_this'; state.step = 8; render();" class="py-2.5 px-3 rounded-xl text-white font-bold text-xs shadow-xs text-center" style="background-color: ${unnie.themeColor}">
+                          이걸로 살게
+                        </button>
+                        <button onclick="state.outcome = 'buy_both'; state.step = 8; render();" class="py-2.5 px-3 rounded-xl bg-white border border-[#CBD5E1] font-bold text-xs text-[#0F172A] text-center hover:bg-[#F8FAFC]">
+                          둘 다 살래
+                        </button>
+                        <button onclick="state.outcome = 'buy_neither'; state.step = 8; render();" class="py-2 px-3 rounded-xl bg-white border border-[#CBD5E1] text-xs font-semibold text-[#64748B] text-center hover:bg-[#F8FAFC]">
+                          오늘은 안 살래
+                        </button>
+                        <button onclick="state.outcome = 'buy_later'; state.step = 8; render();" class="py-2 px-3 rounded-xl bg-white border border-[#CBD5E1] text-xs font-semibold text-[#64748B] text-center hover:bg-[#F8FAFC]">
+                          다음에 살래
+                        </button>
+                      </div>
+
+                      <div class="flex justify-between items-center pt-1 text-[11px] text-[#64748B]">
+                        <button onclick="state.step--; render();" class="hover:text-[#0F172A] font-semibold flex items-center space-x-0.5">
+                          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+                          <span>이전 단계</span>
+                        </button>
+                        <button onclick="stopTimer(); setView('home');" class="hover:text-[#0F172A] font-semibold">
+                          홈으로
+                        </button>
+                      </div>
+                    </div>
+                  ` : `
+                    <div class="flex justify-end pr-1">
+                      <div class="bg-[#E2E8F0] text-[#0F172A] text-xs px-3 py-1.5 rounded-2xl rounded-tr-sm font-semibold">
+                        ${state.outcome === 'buy_this' ? '최종 결정: 이걸로 살게' :
+                          state.outcome === 'buy_both' ? '최종 결정: 둘 다 살래' :
+                          state.outcome === 'buy_neither' ? '최종 결정: 오늘은 안 살래' :
+                          '최종 결정: 다음에 살래'}
+                      </div>
+                    </div>
+                  `}
+                </div>
+              ` : ''}
+
+              <!-- Step 8: Wrap-up & Rating -->
+              ${state.step >= 8 ? `
+                <div class="space-y-3 pt-2 border-t border-[#F1F5F9]">
+                  <div class="flex items-start space-x-2">
+                    <div class="w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold shrink-0 mt-0.5" style="background-color: ${unnie.themeColor}">
+                      ${unnie.name[0]}
+                    </div>
+                    <div class="bg-white rounded-2xl rounded-tl-sm p-3.5 border border-[#E2E8F0] shadow-xs max-w-[90%] text-xs text-[#1E293B] space-y-1.5">
+                      <p>${unnie.wrapUp}</p>
+                      <div class="text-[10px] text-[#64748B] pt-1">
+                        선택한 제품이 파우치 도감에 등록되었어. 며칠 뒤 사용 후기 스티커를 요청할게.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="pl-8 bg-white p-3 rounded-xl border border-[#E2E8F0] text-xs space-y-2">
+                    <div class="font-bold text-[#0F172A]">이번 결정에 얼마나 확신이 드시나요?</div>
+                    <div class="flex space-x-1.5 justify-center">
+                      ${[1, 2, 3, 4, 5].map(s => `
+                        <button onclick="state.rating = ${s}; render();" class="w-9 h-8 rounded-lg font-bold text-xs border ${state.rating >= s ? 'bg-[#0F172A] text-white border-[#0F172A]' : 'bg-[#F8FAFC] text-[#64748B] border-[#E2E8F0]'}">
+                          ${s}점
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+
+                  <div class="pl-8 space-y-2 pt-1">
+                    <button onclick="stopTimer(); setView('home');" class="w-full py-2.5 rounded-xl bg-[#0F172A] text-white font-bold text-xs shadow-xs">
+                      홈으로 돌아가기
+                    </button>
+                    <div class="flex justify-start">
+                      <button onclick="state.step--; render();" class="text-[11px] text-[#64748B] hover:text-[#0F172A] font-semibold flex items-center space-x-0.5">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+                        <span>이전 단계로 돌아가서 수정하기</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
+
+            </div>
+          </div>
+        `;
+      }
+
+      // VIEW: ONBOARDING FULL REDIAGNOSIS GAME (End-to-End Progression & Comparison)
+      else if (state.view === 'onboarding') {
+        container.innerHTML = `
+          <div class="p-4 space-y-3.5 animate-fadeIn">
+            <div class="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
+              <div>
+                <span class="text-xs font-bold text-[#0F172A]">뷰티 아바타 진단 게임</span>
+                <div class="text-[10px] text-[#64748B]">단계 ${state.onboardingStep} / 4</div>
+              </div>
+              <button onclick="setView('home')" class="text-xs text-[#64748B] font-bold">취소</button>
+            </div>
+
+            <!-- Step 1: Makeup Experience Level -->
+            ${state.onboardingStep === 1 ? `
+              <div class="bg-white p-4 rounded-2xl border border-[#E2E8F0] space-y-3 shadow-xs">
+                <div class="text-xs font-bold text-[#0F172A]">1. 화장 경력이 어떻게 되시나요?</div>
+                <p class="text-[11px] text-[#64748B]">아바타 레벨 및 뷰티 관여도에 반영됩니다.</p>
+                
+                <div class="space-y-2 pt-2">
+                  <input 
+                    type="range" 
+                    min="1" 
+                    max="5" 
+                    value="${state.tempLevel}" 
+                    oninput="state.tempLevel = parseInt(this.value); document.getElementById('slider-val-label').innerText = '현재 선택: 레벨 ' + this.value;"
+                    class="w-full accent-[#0F172A]"
+                  />
+                  <div class="flex justify-between text-[11px] text-[#64748B]">
+                    <span>입문자 (Lv.1)</span>
+                    <span id="slider-val-label" class="font-bold text-[#0F172A]">현재 선택: 레벨 ${state.tempLevel}</span>
+                    <span>전문가 (Lv.5)</span>
+                  </div>
+                </div>
+
+                <button
+                  onclick="state.balanceIdx = 0; state.balanceAnswers = []; state.onboardingStep = 2; render();"
+                  class="w-full py-2.5 rounded-xl text-white font-bold text-xs shadow-xs mt-3"
+                  style="background-color: ${unnie.themeColor}"
+                >
+                  피부 밸런스 게임 시작하기
+                </button>
+              </div>
+            ` : ''}
+
+            <!-- Step 2: Baumann Skin Balance Game (6 Questions Sequentially!) -->
+            ${state.onboardingStep === 2 ? `
+              <div class="bg-white p-4 rounded-2xl border border-[#E2E8F0] space-y-3 shadow-xs">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-[#0F172A]">2. 피부 밸런스 게임</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#475569]">
+                    문항 ${state.balanceIdx + 1} / ${BALANCE_QUESTIONS.length}
+                  </span>
+                </div>
+                
+                <!-- Progress Bar -->
+                <div class="w-full h-1.5 bg-[#F1F5F9] rounded-full overflow-hidden">
+                  <div 
+                    class="h-full transition-all duration-300 rounded-full"
+                    style="width: ${((state.balanceIdx + 1) / BALANCE_QUESTIONS.length) * 100}%; background-color: ${unnie.themeColor};"
+                  ></div>
+                </div>
+
+                <p class="text-[11px] text-[#64748B]">
+                  [${BALANCE_QUESTIONS[state.balanceIdx].dim}] 둘 중 내 피부에 더 공감되는 쪽을 골라주세요.
+                </p>
+
+                <div class="space-y-2 pt-1">
+                  <button
+                    onclick="handleBalanceAnswer('${BALANCE_QUESTIONS[state.balanceIdx].q1.tag}')"
+                    class="w-full p-3.5 rounded-xl border border-[#CBD5E1] text-left text-xs font-semibold text-[#1E293B] hover:border-[#0F172A] hover:bg-[#F8FAFC] transition-all"
+                  >
+                    ${BALANCE_QUESTIONS[state.balanceIdx].q1.text}
+                  </button>
+                  <button
+                    onclick="handleBalanceAnswer('${BALANCE_QUESTIONS[state.balanceIdx].q2.tag}')"
+                    class="w-full p-3.5 rounded-xl border border-[#CBD5E1] text-left text-xs font-semibold text-[#1E293B] hover:border-[#0F172A] hover:bg-[#F8FAFC] transition-all"
+                  >
+                    ${BALANCE_QUESTIONS[state.balanceIdx].q2.text}
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+
+            <!-- Step 3: Personal Color & Mood Style -->
+            ${state.onboardingStep === 3 ? `
+              <div class="bg-white p-4 rounded-2xl border border-[#E2E8F0] space-y-3 shadow-xs">
+                <div class="text-xs font-bold text-[#0F172A]">3. 퍼스널 컬러 및 추구미</div>
+                
+                <div class="text-[11px] font-bold text-[#475569] mt-2">퍼스널 컬러 칩</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${['봄 웜 (라이트/브라이트)', '여름 쿨 (라이트/뮤트)', '가을 웜 (뮤트/딥)', '겨울 쿨 (브라이트/딥)', '잘 모르겠음'].map(c => `
+                    <button
+                      onclick="state.tempColor = '${c}'; render();"
+                      class="text-[11px] px-2.5 py-1.5 rounded-lg border font-semibold ${
+                        state.tempColor === c ? 'bg-[#0F172A] text-white border-[#0F172A]' : 'bg-white text-[#334155] border-[#CBD5E1]'
+                      }"
+                    >
+                      ${c}
+                    </button>
+                  `).join('')}
+                </div>
+
+                <div class="text-[11px] font-bold text-[#475569] mt-3">추구하는 메이크업 무드</div>
+                <div class="grid grid-cols-2 gap-2">
+                  ${['소프트 글로우', '쿨 시크 매트', '꾸안꾸 내추럴', '화려한 글램'].map(m => `
+                    <button
+                      onclick="state.tempMood = '${m}'; render();"
+                      class="p-2.5 rounded-xl border text-xs font-semibold text-left ${
+                        state.tempMood === m ? 'bg-[#0F172A] text-white border-[#0F172A]' : 'bg-white text-[#334155] border-[#CBD5E1]'
+                      }"
+                    >
+                      ${m}
+                    </button>
+                  `).join('')}
+                </div>
+
+                <button
+                  onclick="state.onboardingStep = 4; render();"
+                  class="w-full py-2.5 rounded-xl text-white font-bold text-xs shadow-xs mt-3"
+                  style="background-color: ${unnie.themeColor}"
+                >
+                  파우치 점검 단계로
+                </button>
+              </div>
+            ` : ''}
+
+            <!-- Step 4: Pouch Inspection -->
+            ${state.onboardingStep === 4 ? `
+              <div class="bg-white p-4 rounded-2xl border border-[#E2E8F0] space-y-3 shadow-xs">
+                <div class="text-xs font-bold text-[#0F172A]">4. 파우치 등록 상태 확인</div>
+                <p class="text-[11px] text-[#64748B]">등록된 제품들의 성분과 취향이 아바타에 연동됩니다.</p>
+
+                <div class="space-y-1.5 pt-1">
+                  ${state.userProfile.pouchItems.map(item => `
+                    <div class="p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between text-xs">
+                      <div>
+                        <div class="font-bold text-[#0F172A]">${item.name}</div>
+                        <div class="text-[10px] text-[#64748B]">${item.status} · ${item.reason}</div>
+                      </div>
+                      <span class="text-[10px] px-2 py-0.5 rounded font-bold bg-white border border-[#CBD5E1]">
+                        ${item.reaction === 'love' ? '인생템' : '비추템'}
+                      </span>
+                    </div>
+                  `).join('')}
+                </div>
+
+                <button
+                  onclick="finishDiagnosis()"
+                  class="w-full py-3 rounded-xl text-white font-bold text-xs shadow-xs mt-3"
+                  style="background-color: ${unnie.themeColor}"
+                >
+                  진단 결과 비교 및 적용하기
+                </button>
+              </div>
+            ` : ''}
+
+            <!-- Step 5: Comparison Result (Same = Keep, Different = Update) -->
+            ${state.onboardingStep === 5 ? `
+              <div class="bg-white p-4 rounded-2xl border border-[#E2E8F0] space-y-3.5 shadow-xs animate-fadeIn">
+                <div class="flex items-center space-x-2">
+                  <svg class="w-5 h-5 text-[#15803D]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  <span class="text-xs font-bold text-[#0F172A]">뷰티 아바타 진단 완료!</span>
+                </div>
+
+                ${state.diagnosisChanged ? `
+                  <div class="p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#15803D] leading-relaxed">
+                    새로운 피부 진단 데이터가 감지되어 아바타 프로필이 업그레이드됩니다.
+                  </div>
+                ` : `
+                  <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] text-xs text-[#475569] leading-relaxed">
+                    기존 아바타 프로필과 동일하여 현재 설정을 그대로 유지합니다.
+                  </div>
+                `}
+
+                <!-- Before vs After Comparison Grid -->
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1">
+                    <div class="text-[10px] font-bold text-[#64748B]">기존 아바타</div>
+                    <div class="font-bold text-[#0F172A]">레벨 ${state.userProfile.level}</div>
+                    <div class="text-[11px] text-[#475569]">${state.userProfile.skinProfile}</div>
+                    <div class="text-[10px] text-[#64748B]">${state.userProfile.personalColor}</div>
+                  </div>
+
+                  <div class="p-3 rounded-xl bg-white border-2 border-[#0F172A] space-y-1 shadow-2xs">
+                    <div class="text-[10px] font-bold text-[#15803D]">새 진단 결과</div>
+                    <div class="font-bold text-[#0F172A]">레벨 ${state.tempLevel}</div>
+                    <div class="text-[11px] text-[#0F172A] font-semibold">${state.newSkinSummary}</div>
+                    <div class="text-[10px] text-[#475569]">${state.tempColor}</div>
+                  </div>
+                </div>
+
+                <button
+                  onclick="applyAvatarDiagnosis()"
+                  class="w-full py-3 rounded-xl text-white font-bold text-xs shadow-xs mt-2"
+                  style="background-color: ${unnie.themeColor}"
+                >
+                  ${state.diagnosisChanged ? '변경된 내용 아바타에 반영하기' : '현재 아바타 유지하고 홈으로'}
+                </button>
+              </div>
+            ` : ''}
+
+          </div>
+        `;
+      }
+
+      // VIEW: POUCH INVENTORY
+      else if (state.view === 'pouch') {
+        container.innerHTML = `
+          <div class="p-4 space-y-4 animate-fadeIn">
+            <div class="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
+              <span class="text-xs font-bold text-[#0F172A]">내 파우치 도감</span>
+              <button onclick="setView('home')" class="text-xs text-[#2563EB] font-bold">홈으로</button>
+            </div>
+
+            <div class="space-y-2">
+              ${state.userProfile.pouchItems.map(p => `
+                <div class="bg-white p-3 rounded-xl border border-[#E2E8F0] shadow-2xs text-xs space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-[#0F172A]">${p.name}</span>
+                    <span class="text-[10px] px-2 py-0.5 rounded font-bold ${
+                      p.reaction === 'love' ? 'bg-[#F0FDF4] text-[#15803D]' : 'bg-[#FEF2F2] text-[#B91C1C]'
+                    }">
+                      ${p.reaction === 'love' ? '인생 찰떡템' : '피부 비추템'}
+                    </span>
+                  </div>
+                  <div class="text-[11px] text-[#64748B]">구매처: ${p.store} · 상태: ${p.status}</div>
+                  <div class="text-[10px] text-[#475569]">태그: ${p.reason}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // VIEW: SITUATION MODAL (Full 4 Scenarios when Button is Clicked!)
+      else if (state.view === 'situation_modal') {
+        container.innerHTML = `
+          <div class="p-4 space-y-3.5 animate-fadeIn">
+            <div class="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
+              <div>
+                <span class="text-xs font-bold text-[#0F172A]">상황별 서비스 이용 가이드</span>
+                <div class="text-[10px] text-[#64748B]">내 현재 상황에 딱 맞는 기능을 안내해 드립니다.</div>
+              </div>
+              <button onclick="setView('home')" class="text-xs text-[#64748B] font-bold">닫기</button>
+            </div>
+
+            <div class="space-y-2.5">
+              <button 
+                onclick="startDecision('선크림')"
+                class="w-full p-3.5 rounded-xl bg-white border border-[#CBD5E1] hover:border-[#0F172A] text-left space-y-1 transition-all"
+              >
+                <div class="flex items-center space-x-1.5">
+                  <span class="text-xs font-bold text-[#0F172A]">🏬 1. 올리브영 매대 앞에서 2~3개 고민 중일 때</span>
+                  <span class="text-[9px] px-1.5 py-0.2 rounded text-white font-bold" style="background-color: ${unnie.themeColor}">
+                    추천
+                  </span>
+                </div>
+                <p class="text-[11px] text-[#64748B] leading-relaxed">
+                  후보 제품을 고르면 타이핑 없이 8단계 탭 대화로 내 피부와 지갑에 맞는 1개를 90초 안에 결정해줍니다.
+                </p>
+              </button>
+
+              <button 
+                onclick="startRediagnosis()"
+                class="w-full p-3.5 rounded-xl bg-white border border-[#CBD5E1] hover:border-[#0F172A] text-left space-y-1 transition-all"
+              >
+                <div class="text-xs font-bold text-[#0F172A]">🌱 2. 화장품을 잘 모르고 내 피부 분석부터 필요할 때</div>
+                <p class="text-[11px] text-[#64748B] leading-relaxed">
+                  6문항 피부 밸런스 게임으로 내 피부 타입(수부지/건성/민감성)과 피해야 할 성분을 1분 안에 진단합니다.
+                </p>
+              </button>
+
+              <button 
+                onclick="setView('pouch')"
+                class="w-full p-3.5 rounded-xl bg-white border border-[#CBD5E1] hover:border-[#0F172A] text-left space-y-1 transition-all"
+              >
+                <div class="text-xs font-bold text-[#0F172A]">🛍️ 3. 산 제품을 기록하거나 안 맞았던 성분을 저장할 때</div>
+                <p class="text-[11px] text-[#64748B] leading-relaxed">
+                  리뷰 쓸 필요 없이 찰떡/비추 스티커만 누르면 언니가 기억해서 다음 쇼핑 때 위험 성분을 알아서 걸러줍니다.
+                </p>
+              </button>
+
+              <button 
+                onclick="setUnnie('hana'); startDecision('선크림'); setTimeout(justPickOne, 200);"
+                class="w-full p-3.5 rounded-xl bg-white border border-[#CBD5E1] hover:border-[#0F172A] text-left space-y-1 transition-all"
+              >
+                <div class="text-xs font-bold text-[#0F172A]">🛋️ 4. 복잡한 거 싫고 무조건 1등템 원할 때</div>
+                <p class="text-[11px] text-[#64748B] leading-relaxed">
+                  비교 없이 가장 실패 없는 안전템을 하나 언니가 3초 만에 즉시 픽해줍니다.
+                </p>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function toggleQ1(opt) {
+      if (state.q1.includes(opt)) {
+        state.q1 = state.q1.filter(o => o !== opt);
+      } else if (state.q1.length < 2) {
+        state.q1.push(opt);
+      }
+      render();
+    }
+
+    function toggleQ2(opt) {
+      if (state.q2.includes(opt)) {
+        state.q2 = state.q2.filter(o => o !== opt);
+      } else if (state.q2.length < 3) {
+        state.q2.push(opt);
+      }
+      render();
+    }
+
+    function nextAfterStep3() {
+      if (state.activeUnnieKey === 'hana') {
+        state.step = 5;
+      } else {
+        state.step = 4;
+      }
+      render();
+    }
+
+    // Initialize
+    render();
+  </script>
+</body>
+</html>
