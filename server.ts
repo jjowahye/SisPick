@@ -1369,79 +1369,127 @@ async function tavilySearch(body: Record<string, unknown>): Promise<Array<{ url:
 app.post('/api/oliveyoung/lookup', async (req: Request, res: Response) => {
   const lang: Lang = req.body?.lang === 'en' ? 'en' : 'ko';
   try {
-    const brand = String(req.body?.brand || '').slice(0, 80);
-    const name = String(req.body?.name || '').slice(0, 160);
+    const pick = (...vals: unknown[]) => vals.map((v) => String(v || '').trim()).filter(Boolean);
+    const hasHangul = (t: string) => /[가-힣]/.test(t);
+    const names = pick(req.body?.name, req.body?.nameEn).map((x) => x.slice(0, 160));
+    const brands = pick(req.body?.brand, req.body?.brandEn).map((x) => x.slice(0, 80));
     const variant = String(req.body?.variant || '').slice(0, 80);
-    if (!name) {
+    if (names.length === 0) {
       res.status(400).json({ error: 'name is required' });
       return;
     }
-    const query = (name.toLowerCase().includes(brand.toLowerCase()) ? name : `${brand} ${name}`).trim();
+    let name = names.find(hasHangul) || names[0];
+    let brand = brands.find(hasHangul) || brands[0] || '';
+    const ai = getAiClient();
+    // Olive Young titles are Korean: translate an English-only name first (best effort).
+    if (!hasHangul(name)) {
+      try {
+        const t = await ai.models.generateContent({
+          model: MODEL_NAME,
+          timeoutMs: 8000,
+          contents: `Give the official Korean product name as listed on Olive Young Korea for: "${brand} ${name}". Reply with the Korean name only (brand + product), no quotes.`,
+          config: { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } },
+        } as any);
+        const ko = (t.text || '').trim().split('\n')[0].slice(0, 120);
+        if (hasHangul(ko)) {
+          name = ko;
+          brand = '';
+        }
+      } catch {
+        /* keep English */
+      }
+    }
+    const query = (brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${name}` : name).trim();
     const [oyResults, ingResults] = await Promise.all([
-      tavilySearch({ query, max_results: 4, include_domains: ['oliveyoung.co.kr'] }),
+      tavilySearch({ query, max_results: 5, include_domains: ['oliveyoung.co.kr'] }),
       tavilySearch({ query: `${query} 전성분 주요 성분`, max_results: 4 }),
     ]);
-    if (oyResults.length === 0 && ingResults.length === 0) {
+
+    // 1) Deterministic price parse from Olive Young product pages (works even if Gemini is busy).
+    const tokens = (t: string) =>
+      t.toLowerCase().replace(/[^0-9a-z가-힣]+/g, ' ').split(' ').filter((w) => w.length > 1);
+    const queryTokens = new Set(tokens(query));
+    const LINE_WORDS = ['톤업', '톤', '선스틱', '스틱', '쿠션', '클렌저', '패드', '토너', '크림', '세럼', '앰플', '로션', '스프레이', '미스트'];
+    const scored = oyResults
+      .filter((r) => /getGoodsDetail/.test(r.url) && !/찾을 수 없어요/.test(r.content))
+      .map((r) => {
+        const title = r.title.replace(/\s*\|\s*올리브영\s*$/, '');
+        const tt = tokens(title);
+        let score = tt.filter((w) => queryTokens.has(w)).length;
+        for (const w of LINE_WORDS) {
+          if (title.includes(w) && !query.includes(w)) score -= 3;
+        }
+        const m = r.content.replace(/&lt;|&gt;|&amp;/g, ' ').match(/([\d,]{3,})\s*원\s*(?:(\d{1,2})\s*%\s*([\d,]{3,})\s*원)?/);
+        const unit = r.content.match(/\((\d+\s*(?:ml|g)당\s*[\d,]+\s*원)\s*~?\s*\)/);
+        const vol = title.match(/(\d+(?:\.\d+)?\s*(?:ml|mL|g))/);
+        const toNum = (x?: string) => (x ? Number(x.replace(/,/g, '')) : null);
+        return {
+          r,
+          title,
+          score,
+          originalPrice: m ? toNum(m[1]) : null,
+          price: m ? toNum(m[3] || m[1]) : null,
+          pricePerUnit: unit ? unit[1].replace(/\s+/g, ' ').replace(/당 /, '당 ') : '',
+          volume: vol ? vol[1].replace(/\s+/g, '') : '',
+        };
+      })
+      .filter((x) => x.price)
+      .sort((a, b) => b.score - a.score);
+    const best = scored[0] && scored[0].score > 0 ? scored[0] : null;
+
+    // 2) Ingredients + one-line summary via Gemini, grounded only in the fetched text (optional).
+    let extra: { keyIngredientsKo?: string[]; keyIngredientsEn?: string[]; summaryKo?: string; summaryEn?: string; rating?: unknown; reviewCount?: unknown } = {};
+    if (best || ingResults.length) {
+      try {
+        const clean = (t: string) => t.replace(/&lt;|&gt;|&amp;/g, ' ').replace(/\s+/g, ' ').slice(0, 1200);
+        const ingText = ingResults.map((x, k) => `[WEB${k + 1}] ${x.title}\n${clean(x.content)}`).join('\n\n');
+        const response = await ai.models.generateContent({
+          model: MODEL_NAME,
+          timeoutMs: 10000,
+          contents: `Product: "${best ? best.title : query}"
+Web text about this product:
+${ingText || '(none)'}
+
+Using ONLY the text above, return JSON: {"keyIngredientsKo": string[], "keyIngredientsEn": string[], "summaryKo": string, "summaryEn": string, "rating": number|null, "reviewCount": number|null}
+- keyIngredients: up to 6 notable ingredients that explicitly appear for THIS product (not a different line like 톤업). Else [].
+- summary: one short line on texture/purpose.
+- rating/reviewCount only if an Olive Young star rating / review count number explicitly appears; else null.`,
+          config: {
+            responseMimeType: 'application/json',
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+          },
+        } as any);
+        extra = JSON.parse((response.text ?? '{}').trim().replace(/^```json|```$/g, ''));
+      } catch (err) {
+        console.warn('[OY lookup] ingredient extraction skipped:', String(err).slice(0, 100));
+      }
+    }
+
+    if (!best && !(extra.keyIngredientsKo && extra.keyIngredientsKo.length)) {
       res.json({ found: false });
       return;
     }
-    const clean = (t: string) => t.replace(/&lt;|&gt;|&amp;/g, ' ').replace(/\s+/g, ' ').slice(0, 1200);
-    const oyText = oyResults
-      .map((x, k) => `[OY${k + 1}] ${x.title}\nURL: ${x.url}\n${clean(x.content)}`)
-      .join('\n\n');
-    const ingText = ingResults
-      .map((x, k) => `[WEB${k + 1}] ${x.title}\nURL: ${x.url}\n${clean(x.content)}`)
-      .join('\n\n');
-
-    const ai = getAiClient();
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
-      contents: `Product the user scanned: "${query}" ${variant ? `(variant: ${variant})` : ''}
-
-Olive Young (oliveyoung.co.kr) search results:
-${oyText || '(none)'}
-
-Other web results about ingredients:
-${ingText || '(none)'}
-
-Using ONLY the text above, return one JSON object:
-{"found": boolean, "productName": string, "price": number|null, "originalPrice": number|null, "pricePerUnit": string, "volume": string, "rating": number|null, "reviewCount": number|null, "keyIngredientsKo": string[], "keyIngredientsEn": string[], "summaryKo": string, "summaryEn": string, "url": string}
-Rules:
-- Pick the Olive Young result that best matches the scanned product (same line, e.g. 수분 선크림 vs 톤업 선크림 are different). Skip pages that say the product cannot be found (상품을 찾을 수 없어요).
-- price = the discounted sale price in KRW shown after the % (e.g. "25,000 원 4 % 23,900 원" -> price 23900, originalPrice 25000). pricePerUnit like "10ml당 2,390원".
-- volume like "50ml". url = that Olive Young page.
-- rating / reviewCount only if a number explicitly appears in the text, else null. Never guess.
-- keyIngredients: up to 6 notable ingredients that explicitly appear in the ingredient text for THIS product; else [].
-- summary: one short line about the product (texture/purpose) based on the titles/text.
-- found=false if no Olive Young result matches this product.`,
-      config: {
-        responseMimeType: 'application/json',
-        thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-      },
-    });
-    const raw = JSON.parse((response.text ?? '{}').trim().replace(/^```json|```$/g, ''));
     const num = (v: unknown) => {
       const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^0-9.]/g, ''));
       return Number.isFinite(n) && n > 0 ? n : null;
     };
     const list = (v: unknown) =>
       Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).slice(0, 6) : [];
-    const rating = num(raw.rating);
-    const url = String(raw.url || '');
+    const rating = num(extra.rating);
     res.json({
-      found: Boolean(raw.found),
-      productName: String(raw.productName || ''),
-      price: num(raw.price),
-      originalPrice: num(raw.originalPrice),
-      pricePerUnit: String(raw.pricePerUnit || ''),
-      volume: String(raw.volume || ''),
+      found: true,
+      productName: best ? best.title : query,
+      price: best ? best.price : null,
+      originalPrice: best ? best.originalPrice : null,
+      pricePerUnit: best ? best.pricePerUnit : '',
+      volume: best ? best.volume : '',
       rating: rating && rating <= 5 ? rating : null,
-      reviewCount: num(raw.reviewCount),
-      keyIngredientsKo: list(raw.keyIngredientsKo),
-      keyIngredientsEn: list(raw.keyIngredientsEn),
-      summaryKo: String(raw.summaryKo || ''),
-      summaryEn: String(raw.summaryEn || ''),
-      url: url.startsWith('https://www.oliveyoung.co.kr/') ? url : '',
+      reviewCount: num(extra.reviewCount),
+      keyIngredientsKo: list(extra.keyIngredientsKo),
+      keyIngredientsEn: list(extra.keyIngredientsEn),
+      summaryKo: String(extra.summaryKo || ''),
+      summaryEn: String(extra.summaryEn || ''),
+      url: best ? best.r.url : '',
     });
   } catch (error) {
     handleAiError(res, error, lang);
