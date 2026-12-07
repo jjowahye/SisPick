@@ -1399,7 +1399,11 @@ app.post('/api/oliveyoung/lookup', async (req: Request, res: Response) => {
         /* keep English */
       }
     }
-    const query = (brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${name}` : name).trim();
+    const brandKeys = Array.from(new Set([brand, ...brands].map((b) => b.toLowerCase().trim()).filter(Boolean)));
+    const stripNoise = (t: string) => t.replace(/SPF\s*\d+\+?|PA\s*\+{1,4}/gi, ' ').replace(/\s+/g, ' ').trim();
+    const query = stripNoise(
+      brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${name}` : name
+    );
     const [oyResults, ingResults] = await Promise.all([
       tavilySearch({ query, max_results: 5, include_domains: ['oliveyoung.co.kr'] }),
       tavilySearch({ query: `${query} 전성분 주요 성분`, max_results: 4 }),
@@ -1416,6 +1420,8 @@ app.post('/api/oliveyoung/lookup', async (req: Request, res: Response) => {
         const title = r.title.replace(/\s*\|\s*올리브영\s*$/, '');
         const tt = tokens(title);
         let score = tt.filter((w) => queryTokens.has(w)).length;
+        // The brand must appear in the Olive Young title, otherwise it's a different product.
+        if (brandKeys.length && !brandKeys.some((b) => title.toLowerCase().includes(b))) score = -99;
         for (const w of LINE_WORDS) {
           if (title.includes(w) && !query.includes(w)) score -= 3;
         }
@@ -1465,7 +1471,7 @@ Using ONLY the text above, return JSON: {"keyIngredientsKo": string[], "keyIngre
       }
     }
 
-    if (!best && !(extra.keyIngredientsKo && extra.keyIngredientsKo.length)) {
+    if (!best) {
       res.json({ found: false });
       return;
     }
