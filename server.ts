@@ -1338,7 +1338,34 @@ ${JSON.stringify(items)}`,
   }
 });
 
-// Look up a scanned product on Olive Young (oliveyoung.co.kr) via Gemini + Google Search grounding.
+// Look up a scanned product on Olive Young: Tavily web search (free, keyless) + Gemini extraction.
+async function tavilySearch(body: Record<string, unknown>): Promise<Array<{ url: string; title: string; content: string }>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (process.env.TAVILY_API_KEY) headers.Authorization = `Bearer ${process.env.TAVILY_API_KEY}`;
+  else headers['X-Tavily-Access-Mode'] = 'keyless';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const r = await fetch('https://api.tavily.com/search', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!r.ok) {
+      console.warn('[Tavily]', r.status, (await r.text()).slice(0, 200));
+      return [];
+    }
+    const j = (await r.json()) as { results?: Array<{ url: string; title: string; content: string }> };
+    return (j.results || []).filter((x) => x && x.content);
+  } catch (err) {
+    console.warn('[Tavily] failed', String(err).slice(0, 120));
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 app.post('/api/oliveyoung/lookup', async (req: Request, res: Response) => {
   const lang: Lang = req.body?.lang === 'en' ? 'en' : 'ko';
   try {
@@ -1349,30 +1376,50 @@ app.post('/api/oliveyoung/lookup', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'name is required' });
       return;
     }
-    const ai = getAiClient();
-    const query = `${brand} ${name} ${variant}`.trim();
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
-      timeoutMs: 25000,
-      contents: `Search Olive Young Korea's online mall (oliveyoung.co.kr / 올리브영) for this product: "${query}".
-Find the matching product page and report what Olive Young lists. Use Korean Won prices as shown on Olive Young (current sale price).
-Return ONLY one JSON object, no markdown, with these keys:
-{"found": boolean, "productName": string, "brand": string, "price": number|null, "originalPrice": number|null, "volume": string, "rating": number|null, "reviewCount": number|null, "keyIngredientsKo": string[], "keyIngredientsEn": string[], "summaryKo": string, "summaryEn": string, "url": string}
-- rating is the 5-point star average, reviewCount the number of reviews on Olive Young.
-- keyIngredients: up to 6 notable/active ingredients from the product's full ingredient list (전성분).
-- summary: one short line on what the product is for (texture / skin concern).
-- If you cannot find it on Olive Young, set found=false and use null/empty values. Never invent numbers.`,
-      config: {
-        tools: [{ googleSearch: {} }],
-      },
-    } as any);
-    const text = (response.text ?? '').trim();
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
+    const query = (name.toLowerCase().includes(brand.toLowerCase()) ? name : `${brand} ${name}`).trim();
+    const [oyResults, ingResults] = await Promise.all([
+      tavilySearch({ query, max_results: 4, include_domains: ['oliveyoung.co.kr'] }),
+      tavilySearch({ query: `${query} 전성분 주요 성분`, max_results: 4 }),
+    ]);
+    if (oyResults.length === 0 && ingResults.length === 0) {
       res.json({ found: false });
       return;
     }
-    const raw = JSON.parse(jsonMatch[0]);
+    const clean = (t: string) => t.replace(/&lt;|&gt;|&amp;/g, ' ').replace(/\s+/g, ' ').slice(0, 1200);
+    const oyText = oyResults
+      .map((x, k) => `[OY${k + 1}] ${x.title}\nURL: ${x.url}\n${clean(x.content)}`)
+      .join('\n\n');
+    const ingText = ingResults
+      .map((x, k) => `[WEB${k + 1}] ${x.title}\nURL: ${x.url}\n${clean(x.content)}`)
+      .join('\n\n');
+
+    const ai = getAiClient();
+    const response = await ai.models.generateContent({
+      model: MODEL_NAME,
+      contents: `Product the user scanned: "${query}" ${variant ? `(variant: ${variant})` : ''}
+
+Olive Young (oliveyoung.co.kr) search results:
+${oyText || '(none)'}
+
+Other web results about ingredients:
+${ingText || '(none)'}
+
+Using ONLY the text above, return one JSON object:
+{"found": boolean, "productName": string, "price": number|null, "originalPrice": number|null, "pricePerUnit": string, "volume": string, "rating": number|null, "reviewCount": number|null, "keyIngredientsKo": string[], "keyIngredientsEn": string[], "summaryKo": string, "summaryEn": string, "url": string}
+Rules:
+- Pick the Olive Young result that best matches the scanned product (same line, e.g. 수분 선크림 vs 톤업 선크림 are different). Skip pages that say the product cannot be found (상품을 찾을 수 없어요).
+- price = the discounted sale price in KRW shown after the % (e.g. "25,000 원 4 % 23,900 원" -> price 23900, originalPrice 25000). pricePerUnit like "10ml당 2,390원".
+- volume like "50ml". url = that Olive Young page.
+- rating / reviewCount only if a number explicitly appears in the text, else null. Never guess.
+- keyIngredients: up to 6 notable ingredients that explicitly appear in the ingredient text for THIS product; else [].
+- summary: one short line about the product (texture/purpose) based on the titles/text.
+- found=false if no Olive Young result matches this product.`,
+      config: {
+        responseMimeType: 'application/json',
+        thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+      },
+    });
+    const raw = JSON.parse((response.text ?? '{}').trim().replace(/^```json|```$/g, ''));
     const num = (v: unknown) => {
       const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^0-9.]/g, ''));
       return Number.isFinite(n) && n > 0 ? n : null;
@@ -1380,12 +1427,13 @@ Return ONLY one JSON object, no markdown, with these keys:
     const list = (v: unknown) =>
       Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).slice(0, 6) : [];
     const rating = num(raw.rating);
+    const url = String(raw.url || '');
     res.json({
       found: Boolean(raw.found),
       productName: String(raw.productName || ''),
-      brand: String(raw.brand || ''),
       price: num(raw.price),
       originalPrice: num(raw.originalPrice),
+      pricePerUnit: String(raw.pricePerUnit || ''),
       volume: String(raw.volume || ''),
       rating: rating && rating <= 5 ? rating : null,
       reviewCount: num(raw.reviewCount),
@@ -1393,7 +1441,7 @@ Return ONLY one JSON object, no markdown, with these keys:
       keyIngredientsEn: list(raw.keyIngredientsEn),
       summaryKo: String(raw.summaryKo || ''),
       summaryEn: String(raw.summaryEn || ''),
-      url: String(raw.url || ''),
+      url: url.startsWith('https://www.oliveyoung.co.kr/') ? url : '',
     });
   } catch (error) {
     handleAiError(res, error, lang);
