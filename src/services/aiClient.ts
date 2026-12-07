@@ -344,3 +344,31 @@ export async function streamUnnieChat(params: {
     }
   }
 }
+
+export interface OliveYoungLookupResponse {
+  found: boolean;
+  productName?: string;
+  brand?: string;
+  price?: number | null;
+  originalPrice?: number | null;
+  pricePerUnit?: string;
+  volume?: string;
+  rating?: number | null;
+  reviewCount?: number | null;
+  keyIngredientsKo?: string[];
+  keyIngredientsEn?: string[];
+  summaryKo?: string;
+  summaryEn?: string;
+  url?: string;
+}
+
+export function lookupOliveYoung(params: {
+  brand: string;
+  brandEn?: string;
+  name: string;
+  nameEn?: string;
+  variant?: string;
+  lang: Lang;
+}): Promise<OliveYoungLookupResponse> {
+  return postJson('/api/oliveyoung/lookup', params);
+}
