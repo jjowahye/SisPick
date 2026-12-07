@@ -103,11 +103,13 @@ function getAiClient(): GoogleGenAI {
   );
 }
 
-// When a model is overloaded (503) / rate-limited (429) / unavailable, try other models.
+// When a model is overloaded (503) / rate-limited (429) / hangs, try other models.
 const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.7-flash'];
+const PER_MODEL_TIMEOUT_MS = 20000;
+const TOTAL_BUDGET_MS = 50000;
 function isFallbackError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err);
-  return /\b(404|429|500|503|504)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|NOT_FOUND|overloaded|high demand|quota/i.test(msg);
+  const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
+  return /\b(404|429|500|503|504)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|NOT_FOUND|overloaded|high demand|quota|abort|timed? ?out|timeout|fetch failed/i.test(msg);
 }
 function wrapWithFallback(ai: GoogleGenAI): GoogleGenAI {
   const models = ai.models as any;
@@ -115,23 +117,34 @@ function wrapWithFallback(ai: GoogleGenAI): GoogleGenAI {
     const original = models[method].bind(models);
     models[method] = async (params: any) => {
       const chain = [params.model, ...FALLBACK_MODELS.filter((m) => m !== params.model)];
+      const started = Date.now();
       let lastError: unknown;
       for (const model of chain) {
+        const remaining = TOTAL_BUDGET_MS - (Date.now() - started);
+        if (remaining < 3000) break;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), Math.min(PER_MODEL_TIMEOUT_MS, remaining));
         try {
-          return await original({ ...params, model });
+          return await original({
+            ...params,
+            model,
+            config: { ...(params.config || {}), abortSignal: controller.signal },
+          });
         } catch (err) {
-          lastError = err;
-          if (!isFallbackError(err)) throw err;
-          console.warn(`[Gemini fallback] ${model} failed, trying next model`);
+          lastError = controller.signal.aborted ? new Error(`timeout: ${model} took too long`) : err;
+          if (!controller.signal.aborted && !isFallbackError(err)) throw err;
+          console.warn(`[Gemini fallback] ${model} failed (${String((lastError as Error)?.message || lastError).slice(0, 80)}), trying next model`);
+        } finally {
+          clearTimeout(timer);
         }
       }
-      throw lastError;
+      throw lastError ?? new Error('503 UNAVAILABLE: all models busy');
     };
   }
   return ai;
 }
 
-async function withRetry<T>(fn: () => Promise<T>, retries = 2): Promise<T> {
+async function withRetry<T>(fn: () => Promise<T>, retries = 0): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
