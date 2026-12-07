@@ -13,8 +13,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
-const MODEL_NAME = 'gemini-3.1-flash-lite';
-const VISION_MODEL_NAME = 'gemini-4-hydrogen';
+const MODEL_NAME = 'gemini-3.5-flash-lite';
+const VISION_MODEL_NAME = 'gemini-3.6-flash';
 
 type Lang = 'ko' | 'en';
 
@@ -104,8 +104,8 @@ function getAiClient(): GoogleGenAI {
 }
 
 // When a model is overloaded (503) / rate-limited (429) / hangs, try other models.
-const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.7-flash'];
-const PER_MODEL_TIMEOUT_MS = 20000;
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-3.7-flash'];
+const PER_MODEL_TIMEOUT_MS = 12000;
 const TOTAL_BUDGET_MS = 50000;
 function isFallbackError(err: unknown): boolean {
   const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
@@ -125,11 +125,15 @@ function wrapWithFallback(ai: GoogleGenAI): GoogleGenAI {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), Math.min(PER_MODEL_TIMEOUT_MS, remaining));
         try {
-          return await original({
-            ...params,
-            model,
-            config: { ...(params.config || {}), abortSignal: controller.signal },
-          });
+          const config = { ...(params.config || {}), abortSignal: controller.signal };
+          try {
+            return await original({ ...params, model, config });
+          } catch (thinkErr) {
+            // Some models reject a thinking level (e.g. MINIMAL) - retry once without it.
+            if (!/thinking level/i.test(String((thinkErr as Error)?.message || thinkErr))) throw thinkErr;
+            const { thinkingConfig, ...rest } = config;
+            return await original({ ...params, model, config: rest });
+          }
         } catch (err) {
           lastError = controller.signal.aborted ? new Error(`timeout: ${model} took too long`) : err;
           if (!controller.signal.aborted && !isFallbackError(err)) throw err;
