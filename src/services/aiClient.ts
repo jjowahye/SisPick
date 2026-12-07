@@ -64,11 +64,24 @@ export async function fileToImageAttachment(file: File): Promise<ImageAttachment
 }
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    if (controller.signal.aborted) {
+      throw new Error('AI 응답이 너무 오래 걸려요. 잠시 후 다시 시도해 주세요. (AI is busy, please try again.)');
+    }
+    throw err;
+  }
+  clearTimeout(timer);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || `요청 처리 중 오류가 발생했습니다. (${res.status})`);
