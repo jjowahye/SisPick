@@ -162,15 +162,19 @@ export function DecisionFlow({
     const presetIds = new Set(allCategoryPresets.map((p) => p.id));
     return initialCandidates.filter((c) => !presetIds.has(c.id));
   });
-  const shelfProducts = useMemo(
-    () => [...allCategoryPresets, ...customCandidates],
-    [allCategoryPresets, customCandidates]
-  );
-
   // Photo-scanned items have no price/reviews/ingredients: fill them from Olive Young.
+  // Applies to items scanned on Home (passed in as presets) and items added here.
+  const [oyOverrides, setOyOverrides] = useState<Record<string, Partial<ProductCandidate>>>({});
   const oyLookupAttempted = useRef<Set<string>>(new Set());
+  const shelfProducts = useMemo(
+    () =>
+      [...allCategoryPresets, ...customCandidates].map((p) =>
+        oyOverrides[p.id] ? { ...p, ...oyOverrides[p.id] } : p
+      ),
+    [allCategoryPresets, customCandidates, oyOverrides]
+  );
   useEffect(() => {
-    const targets = customCandidates.filter(
+    const targets = [...allCategoryPresets, ...customCandidates].filter(
       (c) =>
         c.entrySource === 'photo_scan' &&
         !oyLookupAttempted.current.has(c.id) &&
@@ -178,15 +182,16 @@ export function DecisionFlow({
     );
     targets.forEach((target) => {
       oyLookupAttempted.current.add(target.id);
-      const originalContrast = target.contrast;
-      const originalContrastEn = target.contrastEn;
-      setCustomCandidates((prev) =>
-        prev.map((c) =>
-          c.id === target.id
-            ? { ...c, contrast: '올리브영몰에서 정보 찾는 중…', contrastEn: 'Looking up on Olive Young…' }
-            : c
-        )
-      );
+      setOyOverrides((prev) => ({
+        ...prev,
+        [target.id]: { contrast: '올리브영몰에서 정보 찾는 중…', contrastEn: 'Looking up on Olive Young…' },
+      }));
+      const clearPending = () =>
+        setOyOverrides((prev) => {
+          const next = { ...prev };
+          delete next[target.id];
+          return next;
+        });
       lookupOliveYoung({
         brand: target.brand,
         brandEn: target.brandEn,
@@ -196,46 +201,41 @@ export function DecisionFlow({
         lang,
       })
         .then((oy) => {
-          setCustomCandidates((prev) =>
-            prev.map((c) => {
-              if (c.id !== target.id) return c;
-              if (!oy.found) {
-                return { ...c, contrast: originalContrast, contrastEn: originalContrastEn };
-              }
-              const ko = oy.keyIngredientsKo || [];
-              const en = oy.keyIngredientsEn && oy.keyIngredientsEn.length ? oy.keyIngredientsEn : ko;
-              return {
-                ...c,
-                price: typeof c.price === 'number' ? c.price : oy.price ?? null,
-                pricePerUnit: c.pricePerUnit || oy.pricePerUnit || undefined,
-                pricePerUnitEn: c.pricePerUnitEn || (oy.pricePerUnit ? oy.pricePerUnit.replace(/(\d+)\s*(ml|g)당\s*([\d,]+)\s*원/, '₩$3 per $1$2') : undefined),
-                spec: c.spec || oy.volume || undefined,
-                specEn: c.specEn || oy.volume || undefined,
-                keyIngredients: c.keyIngredients && c.keyIngredients.length ? c.keyIngredients : ko,
-                keyIngredientsEn:
-                  c.keyIngredientsEn && c.keyIngredientsEn.length ? c.keyIngredientsEn : en,
-                reviews:
-                  c.reviews ||
-                  (oy.rating != null
-                    ? { rating: oy.rating, reviewCount: oy.reviewCount ?? undefined }
-                    : undefined),
-                contrast: oy.summaryKo ? `${oy.summaryKo} (올리브영 기준)` : originalContrast,
-                contrastEn: oy.summaryEn ? `${oy.summaryEn} (via Olive Young)` : originalContrastEn,
-                hazardNote: ko.length ? '웹 검색 기준 주요 성분입니다.' : c.hazardNote,
-                hazardNoteEn: ko.length ? 'Key ingredients from web search results.' : c.hazardNoteEn,
-              };
-            })
-          );
+          if (!oy.found) {
+            clearPending();
+            return;
+          }
+          const ko = oy.keyIngredientsKo || [];
+          const en = oy.keyIngredientsEn && oy.keyIngredientsEn.length ? oy.keyIngredientsEn : ko;
+          const patch: Partial<ProductCandidate> = {
+            contrast: oy.summaryKo ? `${oy.summaryKo} (올리브영 기준)` : target.contrast,
+            contrastEn: oy.summaryEn ? `${oy.summaryEn} (via Olive Young)` : target.contrastEn,
+          };
+          if (typeof target.price !== 'number' && oy.price) {
+            patch.price = oy.price;
+            if (oy.pricePerUnit) {
+              patch.pricePerUnit = oy.pricePerUnit;
+              patch.pricePerUnitEn = oy.pricePerUnit.replace(/(\d+)\s*(ml|g)당\s*([\d,]+)\s*원/, '₩$3 per $1$2');
+            }
+          }
+          if (!target.spec && oy.volume) {
+            patch.spec = oy.volume;
+            patch.specEn = oy.volume;
+          }
+          if (!(target.keyIngredients && target.keyIngredients.length) && ko.length) {
+            patch.keyIngredients = ko;
+            patch.keyIngredientsEn = en;
+            patch.hazardNote = '웹 검색 기준 주요 성분입니다.';
+            patch.hazardNoteEn = 'Key ingredients from web search results.';
+          }
+          if (!target.reviews && oy.rating != null) {
+            patch.reviews = { rating: oy.rating, reviewCount: oy.reviewCount ?? undefined };
+          }
+          setOyOverrides((prev) => ({ ...prev, [target.id]: patch }));
         })
-        .catch(() => {
-          setCustomCandidates((prev) =>
-            prev.map((c) =>
-              c.id === target.id ? { ...c, contrast: originalContrast, contrastEn: originalContrastEn } : c
-            )
-          );
-        });
+        .catch(clearPending);
     });
-  }, [customCandidates, lang]);
+  }, [allCategoryPresets, customCandidates, lang]);
 
   // Pre-select any confirmed scanned/typed items passed from Home, or start unselected for presets
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
