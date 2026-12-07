@@ -115,7 +115,9 @@ function wrapWithFallback(ai: GoogleGenAI): GoogleGenAI {
   const models = ai.models as any;
   for (const method of ['generateContent', 'generateContentStream']) {
     const original = models[method].bind(models);
-    models[method] = async (params: any) => {
+    models[method] = async (callParams: any) => {
+      const { timeoutMs, ...params } = callParams || {};
+      const perModelTimeout = typeof timeoutMs === 'number' ? timeoutMs : PER_MODEL_TIMEOUT_MS;
       const chain = [params.model, ...FALLBACK_MODELS.filter((m) => m !== params.model)];
       const started = Date.now();
       let lastError: unknown;
@@ -123,7 +125,7 @@ function wrapWithFallback(ai: GoogleGenAI): GoogleGenAI {
         const remaining = TOTAL_BUDGET_MS - (Date.now() - started);
         if (remaining < 3000) break;
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), Math.min(PER_MODEL_TIMEOUT_MS, remaining));
+        const timer = setTimeout(() => controller.abort(), Math.min(perModelTimeout, remaining));
         try {
           const config = { ...(params.config || {}), abortSignal: controller.signal };
           try {
@@ -1333,6 +1335,68 @@ ${JSON.stringify(items)}`,
     res.json(parsed);
   } catch (error) {
     handleAiError(res, error, targetLang);
+  }
+});
+
+// Look up a scanned product on Olive Young (oliveyoung.co.kr) via Gemini + Google Search grounding.
+app.post('/api/oliveyoung/lookup', async (req: Request, res: Response) => {
+  const lang: Lang = req.body?.lang === 'en' ? 'en' : 'ko';
+  try {
+    const brand = String(req.body?.brand || '').slice(0, 80);
+    const name = String(req.body?.name || '').slice(0, 160);
+    const variant = String(req.body?.variant || '').slice(0, 80);
+    if (!name) {
+      res.status(400).json({ error: 'name is required' });
+      return;
+    }
+    const ai = getAiClient();
+    const query = `${brand} ${name} ${variant}`.trim();
+    const response = await ai.models.generateContent({
+      model: MODEL_NAME,
+      timeoutMs: 25000,
+      contents: `Search Olive Young Korea's online mall (oliveyoung.co.kr / 올리브영) for this product: "${query}".
+Find the matching product page and report what Olive Young lists. Use Korean Won prices as shown on Olive Young (current sale price).
+Return ONLY one JSON object, no markdown, with these keys:
+{"found": boolean, "productName": string, "brand": string, "price": number|null, "originalPrice": number|null, "volume": string, "rating": number|null, "reviewCount": number|null, "keyIngredientsKo": string[], "keyIngredientsEn": string[], "summaryKo": string, "summaryEn": string, "url": string}
+- rating is the 5-point star average, reviewCount the number of reviews on Olive Young.
+- keyIngredients: up to 6 notable/active ingredients from the product's full ingredient list (전성분).
+- summary: one short line on what the product is for (texture / skin concern).
+- If you cannot find it on Olive Young, set found=false and use null/empty values. Never invent numbers.`,
+      config: {
+        tools: [{ googleSearch: {} }],
+      },
+    } as any);
+    const text = (response.text ?? '').trim();
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      res.json({ found: false });
+      return;
+    }
+    const raw = JSON.parse(jsonMatch[0]);
+    const num = (v: unknown) => {
+      const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^0-9.]/g, ''));
+      return Number.isFinite(n) && n > 0 ? n : null;
+    };
+    const list = (v: unknown) =>
+      Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).slice(0, 6) : [];
+    const rating = num(raw.rating);
+    res.json({
+      found: Boolean(raw.found),
+      productName: String(raw.productName || ''),
+      brand: String(raw.brand || ''),
+      price: num(raw.price),
+      originalPrice: num(raw.originalPrice),
+      volume: String(raw.volume || ''),
+      rating: rating && rating <= 5 ? rating : null,
+      reviewCount: num(raw.reviewCount),
+      keyIngredientsKo: list(raw.keyIngredientsKo),
+      keyIngredientsEn: list(raw.keyIngredientsEn),
+      summaryKo: String(raw.summaryKo || ''),
+      summaryEn: String(raw.summaryEn || ''),
+      url: String(raw.url || ''),
+    });
+  } catch (error) {
+    handleAiError(res, error, lang);
   }
 });
 
