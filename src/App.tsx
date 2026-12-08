@@ -170,14 +170,14 @@ export default function App() {
   // Sample photos are static files in /public/demo — fetched only when chosen, never saved.
   const [showScanChooser, setShowScanChooser] = useState(false);
   const DEMO_SCAN_PHOTOS = [
-    { src: '/demo/demo-vt-pdrn-sunscreen.jpg', label: 'VT PDRN Air Cloud Sunscreen' },
+    { src: '/demo/demo-vt-pdrn-sunscreen.jfif', label: 'VT PDRN Air Cloud Sunscreen' },
     { src: '/demo/demo-roundlab-birch-sunscreen.jpg', label: 'Round Lab Birch Juice Sunscreen' },
   ];
   const scanDemoPhoto = async (src: string) => {
     setShowScanChooser(false);
     try {
       const blob = await (await fetch(src)).blob();
-      const file = new File([blob], src.split('/').pop() || 'demo.jpg', { type: blob.type || 'image/jpeg' });
+      const file = new File([blob], 'demo-photo.jpg', { type: 'image/jpeg' });
       setIdentifyError(null);
       await homePhotoScan.runScanFile(file);
     } catch {
