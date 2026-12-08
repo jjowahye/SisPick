@@ -493,8 +493,8 @@ export function ProductPhotoScanner({
         </div>
       )}
 
-      {/* Honest Olive Young Catalog Status & Optional Authorized Import */}
-      <div className="pt-2 border-t border-dashed border-[#DFD0CA]">
+      {/* Catalog import is a power-user tool: hidden on the Pick screen to keep it clean */}
+      <div className={`pt-2 border-t border-dashed border-[#DFD0CA] ${mode === 'pick' ? 'hidden' : ''}`}>
         <div className="flex items-center justify-between gap-2 text-[11px] text-[#66485B]">
           <span className="truncate">
             {lang === 'en'
