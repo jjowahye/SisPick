@@ -166,6 +166,24 @@ export default function App() {
   const [chatInitialPrompt, setChatInitialPrompt] = useState<string | null>(null);
 
   const shelfPhotoInputRef = useRef<HTMLInputElement>(null);
+  // Demo: let the presenter pick a bundled sample photo instead of uploading one.
+  // Sample photos are static files in /public/demo — fetched only when chosen, never saved.
+  const [showScanChooser, setShowScanChooser] = useState(false);
+  const DEMO_SCAN_PHOTOS = [
+    { src: '/demo/demo-vt-pdrn-sunscreen.jpg', label: 'VT PDRN Air Cloud Sunscreen' },
+    { src: '/demo/demo-roundlab-birch-sunscreen.jpg', label: 'Round Lab Birch Juice Sunscreen' },
+  ];
+  const scanDemoPhoto = async (src: string) => {
+    setShowScanChooser(false);
+    try {
+      const blob = await (await fetch(src)).blob();
+      const file = new File([blob], src.split('/').pop() || 'demo.jpg', { type: blob.type || 'image/jpeg' });
+      setIdentifyError(null);
+      await homePhotoScan.runScanFile(file);
+    } catch {
+      setIdentifyError(lang === 'en' ? 'Could not load the demo photo.' : '데모 사진을 불러오지 못했어요.');
+    }
+  };
   const customQueryInputRef = useRef<HTMLInputElement>(null);
   const mainScrollRef = useRef<HTMLElement>(null);
   const translatedPouchKeysRef = useRef<Set<string>>(new Set());
@@ -759,11 +777,66 @@ export default function App() {
                       onChange={handleShelfPhotos}
                       className="hidden"
                     />
+                    {showScanChooser && (
+                      <div
+                        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-4"
+                        onClick={() => setShowScanChooser(false)}
+                      >
+                        <div
+                          role="dialog"
+                          aria-modal="true"
+                          className="w-full max-w-sm rounded-xl bg-[#FFFDF9] border border-[#DFD0CA] p-4 shadow-xl"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center justify-between mb-3">
+                            <p className="text-sm font-bold text-[#2E1426]">
+                              {lang === 'en' ? 'Choose a photo to scan' : '스캔할 사진 선택'}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setShowScanChooser(false)}
+                              className="text-xs text-[#8E7382] px-2 py-1"
+                            >
+                              {lang === 'en' ? 'Close' : '닫기'}
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-[#8E7382] mb-2">
+                            {lang === 'en' ? 'Demo sample photos' : '데모용 샘플 사진'}
+                          </p>
+                          <div className="grid grid-cols-2 gap-2 mb-3">
+                            {DEMO_SCAN_PHOTOS.map((p) => (
+                              <button
+                                key={p.src}
+                                type="button"
+                                onClick={() => scanDemoPhoto(p.src)}
+                                className="rounded-lg border border-[#DFD0CA] bg-[#FAF6F0] hover:border-[#2E1426] overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4E79]"
+                              >
+                                <img src={p.src} alt={p.label} className="w-full aspect-square object-cover" />
+                                <span className="block px-2 py-1.5 text-[11px] font-semibold text-[#2E1426] leading-tight">
+                                  {p.label}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowScanChooser(false);
+                              shelfPhotoInputRef.current?.click();
+                            }}
+                            className="w-full min-h-[44px] rounded-md bg-[#2E1426] text-[#FFFDF9] text-xs font-bold flex items-center justify-center gap-1.5"
+                          >
+                            <Camera className="w-4 h-4" />
+                            {lang === 'en' ? 'Upload from device' : '내 기기에서 업로드'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     <div className="flex gap-2">
                       <button
                         type="button"
                         disabled={homePhotoScan.scanning}
-                        onClick={() => shelfPhotoInputRef.current?.click()}
+                        onClick={() => setShowScanChooser(true)}
                         className="flex-1 min-h-[44px] px-3 py-2 rounded-md border border-[#DFD0CA] bg-[#FAF6F0] hover:bg-[#F5ECE9] active:bg-[#EBE0DC] hover:border-[#2E1426] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4E79] text-xs font-bold text-[#2E1426] flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
                       >
                         <Camera className="w-4 h-4 shrink-0" />
@@ -805,7 +878,7 @@ export default function App() {
                     scanning={homePhotoScan.scanning}
                     scanResult={homePhotoScan.scanResult}
                     scanError={homePhotoScan.scanError}
-                    onRetakePhoto={() => shelfPhotoInputRef.current?.click()}
+                    onRetakePhoto={() => setShowScanChooser(true)}
                     onEnterManually={() => {
                       homePhotoScan.resetScan();
                       customQueryInputRef.current?.focus();
