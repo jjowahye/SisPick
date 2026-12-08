@@ -36,6 +36,7 @@ import {
   type UserAvatarProfile,
 } from '../data/sispickData';
 import { catalogMatchToProductCandidate } from '../data/oliveYoungCatalog';
+import SisterChat from './SisterChat';
 import {
   analyzeDecision,
   lookupOliveYoung,
@@ -265,6 +266,8 @@ export function DecisionFlow({
 
   // Optional comparison context (gut pick, concerns, tester feel, AI pouch cross-check)
   const [gutPickId, setGutPickId] = useState<string | null>(null);
+  const [purpose, setPurpose] = useState<string | null>(null);
+  const [receiptCompareOpen, setReceiptCompareOpen] = useState(false);
   const [q2, setQ2] = useState<string[]>([]);
   const [testerTags, setTesterTags] = useState<string[]>([]);
 
@@ -687,17 +690,45 @@ export function DecisionFlow({
     (unnieKey && aiEnrichment?.eonniOneLiner?.trim()) ||
     recommendation.eonniOneLiner;
 
+  // Korean particle helper: true if the last Hangul syllable has a final consonant.
+  const hasBatchim = (text: string) => {
+    const ch = text.trim().slice(-1).charCodeAt(0);
+    return ch >= 0xac00 && ch <= 0xd7a3 ? (ch - 0xac00) % 28 !== 0 : false;
+  };
+
+  // Brand + name, without repeating the brand when the name already has it.
+  const fullName = (p: ProductCandidate) => {
+    const n = displayName(p);
+    const b = displayBrand(p);
+    return b && !n.toLowerCase().includes(b.toLowerCase()) ? `${b} ${n}` : n;
+  };
+
+  // AC-03: reveal the silent gut pick at the end.
+  const gutPick = gutPickId ? effectiveCandidates.find((c) => c.id === gutPickId) : null;
+  const gutRevealLine = (() => {
+    if (!gutPick || !hasConfirmedPick || !verifiedWinner) return '';
+    const g = fullName(gutPick);
+    if (gutPick.id === verifiedWinner.id) {
+      return lang === 'en'
+        ? `Your hand went to ${g} first. Your gut was right.`
+        : `처음에 손이 간 것도 ${g}${hasBatchim(g) ? '이었지' : '였지'}? 네 감이 맞았어.`;
+    }
+    return lang === 'en'
+      ? `Your hand went to ${g} first, but this one fits what you told me better.`
+      : `처음엔 ${g}에 손이 갔지만, 네가 말해준 걸로 보면 이게 더 맞아.`;
+  })();
+
   const statusBadgeText = (ev: EvaluatedCandidate) => {
     if (ev.status === 'disqualified') {
-      return lang === 'en' ? 'Excluded' : '조건 미충족';
+      return lang === 'en' ? 'Not for you' : '안 맞아요';
     }
     if (ev.status === 'unverified') {
-      return lang === 'en' ? 'Unverified' : '미확인';
+      return lang === 'en' ? 'Info missing' : '정보 부족';
     }
     if (hasConfirmedPick && verifiedWinner?.id === ev.candidate.id) {
-      return lang === 'en' ? 'SisPick · Top Match' : 'SisPick · 1순위';
+      return lang === 'en' ? 'Top pick' : '추천';
     }
-    return lang === 'en' ? 'Eligible' : '후보 가능';
+    return lang === 'en' ? 'Good option' : '괜찮아요';
   };
 
   const statusBadgeClass = (ev: EvaluatedCandidate) => {
@@ -720,6 +751,186 @@ export function DecisionFlow({
   const savedIngredientMode =
     userProfile.shoppingPreferences?.ingredientAvoidMode || 'none_not_sure';
 
+  const renderComparison = () => (
+        <section
+          aria-label={lang === 'en' ? 'Side-by-side comparison' : '제품 비교표'}
+          className="bg-[#FFFDF9] rounded-lg border border-[#DFD0CA] overflow-hidden"
+        >
+          <div className="px-3.5 py-2.5 bg-[#F5ECE9] border-b border-[#DFD0CA] flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold text-[#2E1426]">
+              {lang === 'en'
+                ? 'Side-by-Side Comparison'
+                : '나란히 스펙 · 제약 비교표'}
+            </span>
+            {step === 1 && (
+              <button
+                type="button"
+                onClick={() => setStep(0)}
+                className="min-h-[44px] px-2 text-xs font-bold text-[#1F4E79] hover:text-[#183D5F] active:text-[#122E48] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4E79] underline underline-offset-2"
+              >
+                {lang === 'en' ? 'Change items' : '제품 다시 고르기'}
+              </button>
+            )}
+          </div>
+
+          {/* Row 1: Products (Image / Placeholder + Wrapping Long Names + Status Badge) */}
+          <div className="p-3 border-b border-dashed border-[#C9B4BC]">
+            <div className={`grid ${colGridClass} gap-2 items-stretch`}>
+              {recommendation.evaluatedCandidates.map((ev) => {
+                const c = ev.candidate;
+                const isWinner = hasConfirmedPick && verifiedWinner?.id === c.id;
+                return (
+                  <div
+                    key={c.id}
+                    className={`min-w-0 p-2 rounded-md border flex flex-col justify-between gap-2 ${
+                      isWinner
+                        ? 'bg-[#EEF3F8]/60 border-[#1F4E79]'
+                        : 'bg-[#FAF6F0] border-[#DFD0CA]'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2 min-w-0">
+                      <ProductThumbnail
+                        candidate={c}
+                        isSelectedOrWinner={isWinner}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] font-mono-num font-bold text-[#66485B] [overflow-wrap:anywhere]">
+                          [{c.id}] {displayBrand(c)}
+                        </div>
+                        <div className="text-xs font-extrabold text-[#2E1426] leading-snug [overflow-wrap:anywhere] mt-0.5">
+                          {displayName(c)}
+                        </div>
+                        {displayVariant(c) && (
+                          <div className="text-[10px] font-bold text-[#1F4E79] [overflow-wrap:anywhere] mt-0.5">
+                            {displayVariant(c)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {c.entrySource === 'photo_scan' && (
+                        <ScannedSourceBadge lang={lang} compact />
+                      )}
+                      <span
+                        className={`inline-block self-start px-1.5 py-0.5 rounded-sm border text-[10px] font-extrabold [overflow-wrap:anywhere] ${statusBadgeClass(
+                          ev
+                        )}`}
+                      >
+                        {statusBadgeText(ev)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Aligned Rows: Price, Reviews, Ingredients, Skin Fit */}
+          {[
+            {
+              key: 'price',
+              label: lang === 'en' ? 'Price' : '가격',
+              getCell: (ev: EvaluatedCandidate) => ({
+                text: ev.rowSummary.priceLine,
+                badge: ev.rowSummary.priceBadge,
+                tone:
+                  ev.budgetStatus === 'over_cap' &&
+                  effPrefs.budgetStrictness === 'hard_limit'
+                    ? 'danger'
+                    : ev.budgetStatus === 'missing_price' &&
+                      effPrefs.budgetCap != null &&
+                      effPrefs.budgetStrictness === 'hard_limit'
+                    ? 'warn'
+                    : 'neutral',
+              }),
+            },
+            {
+              key: 'reviews',
+              label: lang === 'en' ? 'Reviews' : '리뷰',
+              getCell: (ev: EvaluatedCandidate) => ({
+                text: ev.rowSummary.reviewsLine,
+                badge: ev.rowSummary.reviewsBadge,
+                tone: ev.reviewStatus === 'available' ? 'good' : 'neutral',
+              }),
+            },
+            {
+              key: 'ingredients',
+              label: lang === 'en' ? 'Ingredients' : '성분',
+              getCell: (ev: EvaluatedCandidate) => ({
+                text: ev.rowSummary.ingredientsLine,
+                badge: ev.rowSummary.ingredientsBadge,
+                tone:
+                  ev.ingredientStatus === 'must_avoid_hit'
+                    ? 'danger'
+                    : ev.ingredientStatus === 'missing_list' &&
+                      effPrefs.ingredientAvoidMode === 'must_avoid' &&
+                      effPrefs.avoidedIngredients.length > 0
+                    ? 'warn'
+                    : ev.matchedPreferredIngredients.length > 0
+                    ? 'good'
+                    : 'neutral',
+              }),
+            },
+            {
+              key: 'fit',
+              label: lang === 'en' ? 'Skin fit' : '피부 궁합',
+              getCell: (ev: EvaluatedCandidate) => ({
+                text: ev.rowSummary.skinFitLine,
+                badge: ev.rowSummary.skinFitBadge,
+                tone:
+                  ev.ingredientStatus === 'missing_list' &&
+                  effPrefs.ingredientAvoidMode === 'must_avoid'
+                    ? 'warn'
+                    : ev.matchedGoals.length > 0
+                    ? 'good'
+                    : 'neutral',
+              }),
+            },
+          ].map((row, idx, arr) => (
+            <div
+              key={row.key}
+              className={`p-3 space-y-1.5 ${
+                idx < arr.length - 1 ? 'border-b border-dashed border-[#DFD0CA]' : ''
+              }`}
+            >
+              <div className="text-[11px] font-mono-num font-bold uppercase tracking-wider text-[#66485B]">
+                {row.label}
+              </div>
+              <div className={`grid ${colGridClass} gap-2`}>
+                {recommendation.evaluatedCandidates.map((ev) => {
+                  const cell = row.getCell(ev);
+                  const badgeColor =
+                    cell.tone === 'danger'
+                      ? 'bg-[#FDECEF] text-[#9E1B3B] border-[#E7B9C4]'
+                      : cell.tone === 'warn'
+                      ? 'bg-[#FEF3D6] text-[#6E4905] border-[#DFC078]'
+                      : cell.tone === 'good'
+                      ? 'bg-[#ECF6E6] text-[#1F5428] border-[#BCD6AF]'
+                      : 'bg-[#F5ECE9] text-[#66485B] border-[#DFD0CA]';
+                  return (
+                    <div
+                      key={`${row.key}-${ev.candidate.id}`}
+                      className="min-w-0 p-2 rounded-sm bg-[#FAF6F0] border border-[#EAE0DD] flex flex-col justify-between gap-1.5"
+                    >
+                      <div className="text-xs text-[#2E1426] leading-snug [overflow-wrap:anywhere]">
+                        {cell.text}
+                      </div>
+                      {cell.badge && (
+                        <span
+                          className={`inline-block self-start px-1.5 py-0.5 rounded-sm border text-[10px] font-bold [overflow-wrap:anywhere] ${badgeColor}`}
+                        >
+                          {cell.badge}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </section>
+  );
+
   return (
     <div className="space-y-4">
       {/* Unified Screen Header matching Profile / Pouch / Quiz */}
@@ -729,11 +940,6 @@ export function DecisionFlow({
             <h2 className="text-lg font-extrabold text-[#2E1426] leading-snug break-words">
               {localizeTerm(category, lang)} {lang === 'en' ? 'Shelf' : '매대'}
             </h2>
-            <p className="text-xs text-[#66485B] mt-0.5 leading-relaxed">
-              {lang === 'en'
-                ? 'Compare side by side and check constraints before picking.'
-                : '가격·리뷰·성분·필수 기준을 확인한 뒤 영수증으로 확정해요.'}
-            </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="min-h-[44px] px-2.5 rounded-md bg-[#F5ECE9] border border-[#DFD0CA] text-xs font-mono-num font-bold text-[#2E1426] inline-flex items-center gap-1">
@@ -773,7 +979,7 @@ export function DecisionFlow({
             onClick={() => openReceiptVerdict('quick_pick')}
             className={`${PRIMARY_COMPACT_BTN_CLASS} px-3.5 whitespace-nowrap`}
           >
-            {lang === 'en' ? 'Just Pick One' : '바로 영수증 보기'}
+            {lang === 'en' ? 'Just pick for me' : '그냥 골라줘'}
           </button>
         </div>
       </div>
@@ -1085,14 +1291,10 @@ export function DecisionFlow({
       {step === 0 && (
         <div className={CARD_CLASS}>
           <div className="space-y-1">
-            <div className="text-xs font-mono-num font-bold uppercase tracking-wider text-[#66485B]">
-              {lang === 'en' ? 'STEP 1 · PICK 2–3 ITEMS' : '1단계 · 비교할 2~3개 고르기'}
-            </div>
             <h3 className="text-sm font-extrabold text-[#2E1426]">
-              {lang === 'en'
-                ? 'Select items on the shelf to compare side by side.'
-                : '매대에서 고민 중인 제품 2~3개를 선택해 주세요.'}
+              {lang === 'en' ? 'Which ones are you torn between?' : '뭐랑 뭐 사이에서 고민 중이야?'}
             </h3>
+            <p className="text-xs text-[#66485B]">{lang === 'en' ? 'Pick 2 or 3.' : '2~3개 골라줘.'}</p>
           </div>
 
           <div className="space-y-2">
@@ -1344,342 +1546,27 @@ export function DecisionFlow({
         </div>
       )}
 
-      {/* STEP 1 & 2+: Compact Aligned A/B Comparison Matrix */}
-      {step >= 1 && (
-        <section
-          aria-label={lang === 'en' ? 'Side-by-side comparison' : '제품 비교표'}
-          className="bg-[#FFFDF9] rounded-lg border border-[#DFD0CA] overflow-hidden"
-        >
-          <div className="px-3.5 py-2.5 bg-[#F5ECE9] border-b border-[#DFD0CA] flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-[#2E1426]">
-              {lang === 'en'
-                ? 'Side-by-Side Comparison'
-                : '나란히 스펙 · 제약 비교표'}
-            </span>
-            {step === 1 && (
-              <button
-                type="button"
-                onClick={() => setStep(0)}
-                className="min-h-[44px] px-2 text-xs font-bold text-[#1F4E79] hover:text-[#183D5F] active:text-[#122E48] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4E79] underline underline-offset-2"
-              >
-                {lang === 'en' ? 'Change items' : '제품 다시 고르기'}
-              </button>
-            )}
-          </div>
-
-          {/* Row 1: Products (Image / Placeholder + Wrapping Long Names + Status Badge) */}
-          <div className="p-3 border-b border-dashed border-[#C9B4BC]">
-            <div className={`grid ${colGridClass} gap-2 items-stretch`}>
-              {recommendation.evaluatedCandidates.map((ev) => {
-                const c = ev.candidate;
-                const isWinner = hasConfirmedPick && verifiedWinner?.id === c.id;
-                return (
-                  <div
-                    key={c.id}
-                    className={`min-w-0 p-2 rounded-md border flex flex-col justify-between gap-2 ${
-                      isWinner
-                        ? 'bg-[#EEF3F8]/60 border-[#1F4E79]'
-                        : 'bg-[#FAF6F0] border-[#DFD0CA]'
-                    }`}
-                  >
-                    <div className="flex items-start gap-2 min-w-0">
-                      <ProductThumbnail
-                        candidate={c}
-                        isSelectedOrWinner={isWinner}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-mono-num font-bold text-[#66485B] [overflow-wrap:anywhere]">
-                          [{c.id}] {displayBrand(c)}
-                        </div>
-                        <div className="text-xs font-extrabold text-[#2E1426] leading-snug [overflow-wrap:anywhere] mt-0.5">
-                          {displayName(c)}
-                        </div>
-                        {displayVariant(c) && (
-                          <div className="text-[10px] font-bold text-[#1F4E79] [overflow-wrap:anywhere] mt-0.5">
-                            {displayVariant(c)}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1">
-                      {c.entrySource === 'photo_scan' && (
-                        <ScannedSourceBadge lang={lang} compact />
-                      )}
-                      <span
-                        className={`inline-block self-start px-1.5 py-0.5 rounded-sm border text-[10px] font-extrabold [overflow-wrap:anywhere] ${statusBadgeClass(
-                          ev
-                        )}`}
-                      >
-                        {statusBadgeText(ev)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Aligned Rows: Price, Reviews, Ingredients, Skin Fit */}
-          {[
-            {
-              key: 'price',
-              label: lang === 'en' ? 'Price' : '가격',
-              getCell: (ev: EvaluatedCandidate) => ({
-                text: ev.rowSummary.priceLine,
-                badge: ev.rowSummary.priceBadge,
-                tone:
-                  ev.budgetStatus === 'over_cap' &&
-                  effPrefs.budgetStrictness === 'hard_limit'
-                    ? 'danger'
-                    : ev.budgetStatus === 'missing_price' &&
-                      effPrefs.budgetCap != null &&
-                      effPrefs.budgetStrictness === 'hard_limit'
-                    ? 'warn'
-                    : 'neutral',
-              }),
-            },
-            {
-              key: 'reviews',
-              label: lang === 'en' ? 'Reviews' : '리뷰',
-              getCell: (ev: EvaluatedCandidate) => ({
-                text: ev.rowSummary.reviewsLine,
-                badge: ev.rowSummary.reviewsBadge,
-                tone: ev.reviewStatus === 'available' ? 'good' : 'neutral',
-              }),
-            },
-            {
-              key: 'ingredients',
-              label: lang === 'en' ? 'Ingredients' : '성분',
-              getCell: (ev: EvaluatedCandidate) => ({
-                text: ev.rowSummary.ingredientsLine,
-                badge: ev.rowSummary.ingredientsBadge,
-                tone:
-                  ev.ingredientStatus === 'must_avoid_hit'
-                    ? 'danger'
-                    : ev.ingredientStatus === 'missing_list' &&
-                      effPrefs.ingredientAvoidMode === 'must_avoid' &&
-                      effPrefs.avoidedIngredients.length > 0
-                    ? 'warn'
-                    : ev.matchedPreferredIngredients.length > 0
-                    ? 'good'
-                    : 'neutral',
-              }),
-            },
-            {
-              key: 'fit',
-              label: lang === 'en' ? 'Skin fit' : '피부 궁합',
-              getCell: (ev: EvaluatedCandidate) => ({
-                text: ev.rowSummary.skinFitLine,
-                badge: ev.rowSummary.skinFitBadge,
-                tone:
-                  ev.ingredientStatus === 'missing_list' &&
-                  effPrefs.ingredientAvoidMode === 'must_avoid'
-                    ? 'warn'
-                    : ev.matchedGoals.length > 0
-                    ? 'good'
-                    : 'neutral',
-              }),
-            },
-          ].map((row, idx, arr) => (
-            <div
-              key={row.key}
-              className={`p-3 space-y-1.5 ${
-                idx < arr.length - 1 ? 'border-b border-dashed border-[#DFD0CA]' : ''
-              }`}
-            >
-              <div className="text-[11px] font-mono-num font-bold uppercase tracking-wider text-[#66485B]">
-                {row.label}
-              </div>
-              <div className={`grid ${colGridClass} gap-2`}>
-                {recommendation.evaluatedCandidates.map((ev) => {
-                  const cell = row.getCell(ev);
-                  const badgeColor =
-                    cell.tone === 'danger'
-                      ? 'bg-[#FDECEF] text-[#9E1B3B] border-[#E7B9C4]'
-                      : cell.tone === 'warn'
-                      ? 'bg-[#FEF3D6] text-[#6E4905] border-[#DFC078]'
-                      : cell.tone === 'good'
-                      ? 'bg-[#ECF6E6] text-[#1F5428] border-[#BCD6AF]'
-                      : 'bg-[#F5ECE9] text-[#66485B] border-[#DFD0CA]';
-                  return (
-                    <div
-                      key={`${row.key}-${ev.candidate.id}`}
-                      className="min-w-0 p-2 rounded-sm bg-[#FAF6F0] border border-[#EAE0DD] flex flex-col justify-between gap-1.5"
-                    >
-                      <div className="text-xs text-[#2E1426] leading-snug [overflow-wrap:anywhere]">
-                        {cell.text}
-                      </div>
-                      {cell.badge && (
-                        <span
-                          className={`inline-block self-start px-1.5 py-0.5 rounded-sm border text-[10px] font-bold [overflow-wrap:anywhere] ${badgeColor}`}
-                        >
-                          {cell.badge}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {/* STEP 1 Optional Quick Inputs + Primary Receipt CTA */}
+      {/* STEP 1: One-question-at-a-time chat with the chosen sister */}
       {step === 1 && (
-        <div className="space-y-3">
-          {/* Optional Quick Context Card */}
-          <div className={CARD_CLASS}>
-            {/* Gut Pick */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-bold text-[#2E1426]">
-                {lang === 'en'
-                  ? 'Quick gut pick (optional)'
-                  : '직감 픽이 있다면 골라보세요 (선택)'}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {effectiveCandidates.map((p) => {
-                  const active = gutPickId === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setGutPickId(active ? null : p.id)}
-                      className={chipClass(active, 'text-left break-words')}
-                    >
-                      [{p.id}] {displayBrand(p)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Biggest Concern Today */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-bold text-[#2E1426]">
-                {lang === 'en' ? 'Biggest worry today (optional)' : '오늘 걱정되는 점 (선택)'}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {Q2_OPTIONS[lang].map((opt) => {
-                  const active = q2.includes(opt);
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => toggleQ2(opt)}
-                      className={chipClass(active)}
-                    >
-                      {opt}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Store Tester Swatch */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-bold text-[#2E1426]">
-                {lang === 'en' ? 'Store tester feel (optional)' : '매장 테스터 느낌 (선택)'}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {testerOptions.map((tag) => {
-                  const active = testerTags.includes(tag);
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => toggleTester(tag)}
-                      className={chipClass(active)}
-                    >
-                      {tag}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Optional AI Pouch Cross-Check */}
-            <div className="pt-3 border-t border-dashed border-[#C9B4BC] space-y-2">
-              <button
-                type="button"
-                disabled={pouchCheckLoading}
-                onClick={() => void runPouchCheck()}
-                className={`w-full ${SECONDARY_BTN_CLASS}`}
-              >
-                {pouchCheckLoading ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>
-                      {lang === 'en'
-                        ? 'Checking against your pouch...'
-                        : '파우치 기록 대조 중...'}
-                    </span>
-                  </>
-                ) : (
-                  <span>
-                    {lang === 'en'
-                      ? 'Run AI Pouch Cross-Check'
-                      : '내 파우치 기록 AI 대조해보기'}
-                  </span>
-                )}
-              </button>
-
-              {pouchCheckError && (
-                <div className="p-2.5 rounded-md bg-[#FDECEF] border border-[#E7B9C4] text-xs text-[#9E1B3B] flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span className="break-words">{pouchCheckError}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void runPouchCheck()}
-                    className="min-h-[44px] px-2.5 rounded-md border border-[#E7B9C4] bg-[#FFFDF9] text-xs font-bold text-[#9E1B3B] whitespace-nowrap"
-                  >
-                    {lang === 'en' ? 'Retry' : '다시 시도'}
-                  </button>
-                </div>
-              )}
-
-              {pouchCheck && (
-                <div className={`${INSET_BOX_CLASS} space-y-1.5 text-xs text-[#2E1426]`}>
-                  <p className="font-semibold leading-relaxed">
-                    {pouchCheck.unnieComment}
-                  </p>
-                  {pouchCheck.productChecks.map((pc) => (
-                    <div key={pc.id} className="text-[11px] text-[#66485B]">
-                      <span
-                        className={`font-bold ${
-                          pc.hazard ? 'text-[#9E1B3B]' : 'text-[#1F5428]'
-                        }`}
-                      >
-                        [{pc.id}]{' '}
-                        {pc.hazard
-                          ? lang === 'en'
-                            ? 'Caution: '
-                            : '주의: '
-                          : lang === 'en'
-                          ? 'Clear: '
-                          : '무난: '}
-                      </span>
-                      {pc.note}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => openReceiptVerdict('final_verdict')}
-            className={PRIMARY_CTA_CLASS}
-          >
-            <Receipt className="w-4 h-4 shrink-0" />
-            <span>
-              {lang === 'en' ? 'See SisPick Receipt' : 'SisPick 추천 영수증 보기'}
-            </span>
-          </button>
-        </div>
+        <SisterChat
+          lang={lang}
+          unnie={unnie}
+          unnieKey={unnieKey}
+          candidates={effectiveCandidates}
+          displayName={fullName}
+          worryOptions={Q2_OPTIONS[lang]}
+          testerOptions={testerOptions}
+          gutPickId={gutPickId}
+          setGutPickId={setGutPickId}
+          purpose={purpose}
+          setPurpose={setPurpose}
+          q2={q2}
+          setQ2={setQ2}
+          testerTags={testerTags}
+          setTesterTags={setTesterTags}
+          comparison={renderComparison()}
+          onShowPick={() => openReceiptVerdict('final_verdict')}
+        />
       )}
 
       {/* STEP 2+: THE SISPICK RECEIPT */}
@@ -1709,15 +1596,15 @@ export function DecisionFlow({
             >
               {hasConfirmedPick
                 ? lang === 'en'
-                  ? 'SISPICK'
-                  : 'SISPICK 추천'
+                  ? `${unnie.nameEn.replace(/\s*Sister$/i, '')}'S PICK`
+                  : `${unnie.name.replace(/\s*언니$/, '')} 언니 픽`
                 : recommendation.verdictStatus === 'needs_verification'
                 ? lang === 'en'
-                  ? 'NO CONFIRMED PICK · UNVERIFIED'
-                  : '확정 추천 없음 · 확인 필요'
+                  ? 'NEED MORE INFO'
+                  : '정보가 더 필요해'
                 : lang === 'en'
-                ? 'NO CONFIRMED PICK'
-                : '확정 추천 없음'}
+                ? 'NO CLEAR PICK'
+                : '딱 맞는 게 없어'}
             </span>
           </div>
 
@@ -1765,8 +1652,8 @@ export function DecisionFlow({
               </h3>
               <p className="text-xs text-[#66485B] leading-relaxed">
                 {lang === 'en'
-                  ? 'No product was forced as a safe pick because constraints or missing label data block a verified winner.'
-                  : '필수 기준을 넘겼거나 라벨 정보가 빠진 상태라 억지로 추천하지 않고 보류했어요.'}
+                  ? 'I won’t push one on you. Some info is missing or they don’t fit your rules.'
+                  : '억지로 고르진 않을게. 정보가 부족하거나 네 기준에 안 맞아.'}
               </p>
             </div>
           )}
@@ -1780,8 +1667,8 @@ export function DecisionFlow({
                     ? 'Why it fits you'
                     : '내 기준에 맞는 이유'
                   : lang === 'en'
-                  ? 'Constraint & label check'
-                  : '조건 및 라벨 확인 결과'}
+                  ? 'What I checked'
+                  : '확인해본 것'}
               </div>
               <ul className="space-y-1">
                 {recommendation.whyItFits.slice(0, 2).map((reason, idx) => (
@@ -1838,29 +1725,19 @@ export function DecisionFlow({
                 <p className="text-xs text-[#66485B] leading-snug break-words">
                   {eonniVoiceLine}
                 </p>
+                {gutRevealLine && (
+                  <p className="mt-1.5 text-xs font-semibold text-[#2E1426] leading-snug break-words">
+                    {gutRevealLine}
+                  </p>
+                )}
                 {aiEnrichLoading && (
                   <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#66485B]">
                     <Loader2 className="w-3 h-3 animate-spin" />
                     <span>
                       {lang === 'en'
-                        ? 'Refreshing personalized tone...'
-                        : '언니 코멘트 다듬는 중...'}
+                        ? '...'
+                        : '...'}
                     </span>
-                  </div>
-                )}
-                {!aiEnrichLoading && aiEnrichError && (
-                  <div className="mt-1.5 flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-[11px] text-[#66485B]">{aiEnrichError}</span>
-                    <button
-                      type="button"
-                      onClick={() => void runAiEnrichment(lastReceiptMode)}
-                      className={SECONDARY_BTN_CLASS}
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>
-                        {lang === 'en' ? 'Retry AI note' : '언니 코멘트 다시 불러오기'}
-                      </span>
-                    </button>
                   </div>
                 )}
               </div>
@@ -1871,7 +1748,7 @@ export function DecisionFlow({
           {step === 2 && (
             <div className="pt-3 receipt-divider space-y-2">
               <div className="text-xs font-bold text-[#66485B]">
-                {lang === 'en' ? 'Final Decision' : '최종 선택'}
+                {lang === 'en' ? 'Your call' : '고르는 건 너야'}
               </div>
               {hasConfirmedPick && verifiedWinner ? (
                 <div className="grid grid-cols-2 gap-2">
@@ -1880,9 +1757,7 @@ export function DecisionFlow({
                     onClick={() => handleSaveOutcome('buy_this')}
                     className={PRIMARY_COMPACT_BTN_CLASS}
                   >
-                    {lang === 'en'
-                      ? 'Buy This (Save to Pouch)'
-                      : '이걸로 살게 (파우치 저장)'}
+                    {lang === 'en' ? 'I’ll take it' : '이걸로 살게'}
                   </button>
                   <button
                     type="button"
@@ -1896,14 +1771,14 @@ export function DecisionFlow({
                     onClick={() => handleSaveOutcome('buy_neither')}
                     className={SECONDARY_BTN_CLASS}
                   >
-                    {lang === 'en' ? 'Skip Today' : '오늘은 안 살래'}
+                    {lang === 'en' ? 'Not today' : '오늘은 안 살래'}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSaveOutcome('buy_later')}
                     className={SECONDARY_BTN_CLASS}
                   >
-                    {lang === 'en' ? 'Buy Later' : '다음에 살래'}
+                    {lang === 'en' ? 'Maybe later' : '다음에 살래'}
                   </button>
                 </div>
               ) : (
@@ -1930,6 +1805,22 @@ export function DecisionFlow({
             </div>
           )}
         </section>
+      )}
+
+      {/* Comparison table stays one tap away on the result screen */}
+      {step >= 2 && (
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setReceiptCompareOpen((v) => !v)}
+            className="w-full min-h-[44px] rounded-lg border border-[#DFD0CA] bg-[#FFFDF9] text-xs font-bold text-[#2E1426] flex items-center justify-center gap-1.5"
+          >
+            {receiptCompareOpen
+              ? lang === 'en' ? 'Hide comparison' : '비교 닫기'
+              : lang === 'en' ? 'Compare side by side' : '나란히 비교해보기'}
+          </button>
+          {receiptCompareOpen && renderComparison()}
+        </div>
       )}
 
       {/* STEP 3: Post-Receipt Wrap-Up, Pouch Review & Follow-up Chat */}
