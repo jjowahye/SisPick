@@ -646,27 +646,25 @@ export default function App() {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] font-semibold text-[#66485B]">
                     <span className="font-mono-num uppercase tracking-wider">
-                      {lang === 'en'
-                        ? 'OLIVE YOUNG COUNTER · 90S PICK'
-                        : '올리브영 매대 앞 · 90초 결정'}
+                      {lang === 'en' ? 'At the shelf' : '매대 앞에서'}
                     </span>
                     <span className="font-mono-num">
                       {lang === 'en'
-                        ? `${userProfile.pouchItems.length} pouch synced`
-                        : `파우치 ${userProfile.pouchItems.length}개 연동`}
+                        ? `${userProfile.pouchItems.length} in your pouch`
+                        : `파우치 ${userProfile.pouchItems.length}개`}
                     </span>
                   </div>
 
                   <h1 className="text-xl font-extrabold text-[#2E1426] tracking-tight leading-snug text-balance">
                     {lang === 'en'
-                      ? 'Two items in hand? Get a clear shelf pick.'
-                      : '매대 앞에서 고민될 때, 기준에 맞게 딱 골라드려요'}
+                      ? 'Can’t decide? Ask your sister.'
+                      : '뭐 살지 고민돼? 언니한테 물어봐.'}
                   </h1>
 
                   <p className="text-xs text-[#66485B] leading-relaxed">
                     {lang === 'en'
-                      ? 'Compare price, reviews, ingredients, and skin fit side by side—honest about trade-offs and missing labels.'
-                      : '가격·리뷰·성분·피부 궁합을 한눈에 비교하고, 놓치기 쉬운 트레이드오프와 미확인 정보까지 영수증으로 정리해요.'}
+                      ? 'Pick or snap what’s in your hand. She’ll help you choose in under a minute.'
+                      : '손에 든 제품을 고르거나 찍어줘. 1분 안에 같이 골라줄게.'}
                   </p>
                 </div>
 
@@ -674,8 +672,8 @@ export default function App() {
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-bold uppercase tracking-wide text-[#66485B]">
                     {lang === 'en'
-                      ? '1. Pick a shelf or enter items below'
-                      : '1. 매대 카테고리 선택 또는 아래 직접 입력'}
+                      ? 'What are you shopping for?'
+                      : '뭐 사러 왔어?'}
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     {['선크림', '쿠션', '틴트'].map((cat) => {
@@ -732,11 +730,11 @@ export default function App() {
                       <span>
                         {customQuery.trim() || stagedScannedItems.length > 0
                           ? lang === 'en'
-                            ? 'Help me choose (Entered items)'
-                            : '고르기 도와줘 (입력한 제품 비교)'
+                            ? 'Help me choose'
+                            : '골라줘'
                           : lang === 'en'
                           ? 'Help me choose'
-                          : '고르기 도와줘'}
+                          : '골라줘'}
                       </span>
                     </>
                   )}
@@ -752,8 +750,8 @@ export default function App() {
                     className="block text-xs font-bold text-[#2E1426]"
                   >
                     {lang === 'en'
-                      ? 'Or compare specific products / scan product photo'
-                      : '또는 비교할 제품명 직접 입력 · 제품 사진 스캔'}
+                      ? 'Already have products in mind?'
+                      : '고민 중인 제품이 있어?'}
                   </label>
 
                   <div className="flex flex-col gap-2">
@@ -891,8 +889,8 @@ export default function App() {
                     <div className="space-y-2">
                       <div className="text-[11px] font-bold text-[#66485B]">
                         {lang === 'en'
-                          ? 'Confirmed scanned products for comparison:'
-                          : '비교에 추가된 스캔 제품:'}
+                          ? 'Added'
+                          : '추가됨'}
                       </div>
                       {stagedScannedItems.map((item) => (
                         <div
@@ -954,11 +952,11 @@ export default function App() {
                   <span className="text-[#66485B] truncate">
                     {hasSavedPrefs
                       ? lang === 'en'
-                        ? 'Your saved budget & ingredient rules apply automatically.'
-                        : '저장한 예산·성분 기준이 비교에 자동 반영돼요.'
+                        ? 'Using your saved budget and skip list.'
+                        : '저장해둔 예산·피할 성분 적용 중'
                       : lang === 'en'
-                      ? 'Optional: set budget or avoid rules in Profile.'
-                      : '선택: 프로필에서 예산·제외 성분을 저장할 수 있어요.'}
+                      ? 'Have a budget or ingredients to skip?'
+                      : '예산이나 피할 성분 있어?'}
                   </span>
                   <button
                     type="button"
