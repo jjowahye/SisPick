@@ -129,7 +129,7 @@ function loadSavedState(): {
 export default function App() {
   const initialSaved = useRef(loadSavedState()).current;
 
-  const [lang, setLang] = useState<Lang>(initialSaved.lang || 'ko');
+  const [lang, setLang] = useState<Lang>(initialSaved.lang || 'en');
   const [view, setView] = useState<AppView>('home');
   const [currentMbti, setCurrentMbti] = useState<string | null>(
     initialSaved.currentMbti !== undefined ? initialSaved.currentMbti : null
