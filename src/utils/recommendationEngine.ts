@@ -350,20 +350,20 @@ function buildEonniCommentary(params: {
     switch (unnieKey) {
       case 'mina':
         return lang === 'en'
-          ? `${mbtiTag}note: No safe guess—verify the full ingredient label first.`
+          ? `No safe guess—verify the full ingredient label first.`
           : '성분은 추측하면 안 돼. 매대 박스 뒷면 전성분부터 꼭 확인하고 결정하자.';
       case 'yuna':
         return lang === 'en'
-          ? `${mbtiTag}note: Let’s double-check the label or price tag so you love it stress-free!`
+          ? `Let’s double-check the label or price tag so you love it stress-free!`
           : '마음에 쏙 들어도 조건이나 성분 확인이 먼저야. 라벨 한번 체크하고 고르자!';
       case 'sora':
         return lang === 'en'
-          ? `${mbtiTag}note: Stick to your budget limit—check if a promo price or smaller size fits.`
+          ? `Stick to your budget limit—check if a promo price or smaller size fits.`
           : '예산 선 넘거나 확인 안 된 건 보류! 세일가나 다른 용량부터 먼저 봐.';
       case 'hana':
       default:
         return lang === 'en'
-          ? `${mbtiTag}note: Hold off for 10 seconds and check the missing label detail first.`
+          ? `Hold off for 10 seconds and check the missing label detail first.`
           : '지금 바로 담기보다 빠진 정보 한 가지만 확인하고 결정하는 게 제일 안전해.';
     }
   }
@@ -378,20 +378,20 @@ function buildEonniCommentary(params: {
   switch (unnieKey) {
     case 'mina':
       return lang === 'en'
-        ? `${mbtiTag}voice: ${wName} clears your ingredient checks cleanly.`
+        ? `I checked the ingredients. ${wName} is the safe one for your skin.`
         : `성분 리스크부터 걸러봤을 때 ${wName} 쪽이 훨씬 마음 놓고 쓰기 좋아.`;
     case 'yuna':
       return lang === 'en'
-        ? `${mbtiTag}voice: Swatch ${wName} once on the back of your hand—you’ll love the finish!`
+        ? `Swatch ${wName} on your hand once. You’ll love the finish.`
         : `손등에 한번 톡 올려보면 ${wName} 특유의 마무리감이 훨씬 맘에 들 거야!`;
     case 'sora':
       return lang === 'en'
-        ? `${mbtiTag}voice: ${wName} gives you the smartest value inside your budget.`
+        ? `${wName} is the best value for your money today.`
         : `가격이랑 용량 따져봐도 ${wName} 쪽이 오늘 가장 알뜰한 선택이야.`;
     case 'hana':
     default:
       return lang === 'en'
-        ? `${mbtiTag}voice: Skip the second-guessing—${wName} is the cleanest pick.`
+        ? `Stop second-guessing. Get ${wName}.`
         : `이것저것 더 고민할 필요 없이 ${wName} 하나만 담으면 딱 깔끔해.`;
   }
 }
